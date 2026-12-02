@@ -225,3 +225,11 @@ If this template or bundled skill helps you prepare a partner, ethics, or co-aut
 ```
 
 Released under the [MIT Licence](LICENSE).
+
+---
+
+## Acknowledgements and AI Disclosure
+
+**Acknowledgements:** Warm thanks to Dimitri Mignard and Jonathan Shek for the inspiration behind this template. Dimitri suggested this annotated review-copy approach to make publication sign-offs with industrial partners quicker, and Jonathan's suggestion inspired the clickable PDF navigation buttons that skip straight to the next highlighted comment.
+
+**AI Disclosure:** Google's Gemini 4 Neon supported the development of this template and its organised repository.
