@@ -1,0 +1,94 @@
+% ==============================================================================
+% assets/fig_workflow.tex - Synthetic TikZ Workflow Diagram (Placeholder Asset)
+% ==============================================================================
+% Demonstrates importing an external TikZ diagram inside an `hlfloat` wrapper.
+% Uses self-contained colours so it compiles identically in both review mode
+% and `[clean]` mode. Replace this file with your own figures (PDF/PNG/TikZ).
+% Requires: \usepackage{tikz} and \usetikzlibrary{arrows.meta,positioning}
+\begingroup
+\definecolor{DemoNavy}{HTML}{00325F}
+\definecolor{DemoBlue}{HTML}{0066CC}
+\definecolor{DemoIce}{HTML}{EBF4FF}
+\definecolor{DemoCtxBg}{HTML}{EEF7FD}
+\definecolor{DemoCtxLine}{HTML}{0369A1}
+\definecolor{DemoDecBg}{HTML}{FFF6E5}
+\definecolor{DemoDecLine}{HTML}{B45309}
+\definecolor{DemoStmtBg}{HTML}{EEF9F1}
+\definecolor{DemoStmtLine}{HTML}{15803D}
+\begin{tikzpicture}[
+  node distance=7mm and 8mm,
+  every node/.append style={execute at begin node={\hyphenpenalty=10000\exhyphenpenalty=10000}},
+  stagebox/.style={
+    rectangle,
+    rounded corners=3.5pt,
+    draw=DemoNavy,
+    fill=DemoIce!65,
+    line width=0.8pt,
+    text width=4.3cm,
+    minimum height=1.55cm,
+    align=center,
+    font=\sffamily\footnotesize,
+    inner sep=5pt
+  },
+  stepbox/.style={
+    rectangle,
+    rounded corners=3pt,
+    draw=DemoBlue!70,
+    fill=white,
+    line width=0.75pt,
+    text width=13.8cm,
+    minimum height=1.2cm,
+    align=center,
+    font=\sffamily\scriptsize,
+    inner sep=5pt
+  },
+  flowarrow/.style={
+    -{Stealth[length=4.8pt, width=3.8pt]},
+    line width=0.9pt,
+    draw=DemoNavy
+  }
+]
+  % Top band: Input streams
+  \node[stagebox] (in1) {%
+    \textbf{1a. Field Telemetry}\\[2pt]
+    {\scriptsize 5-min voltage \& thermal logs\\(120 anonymised nodes)}%
+  };
+  \node[stagebox, right=of in1] (in2) {%
+    \textbf{1b. Service Tickets}\\[2pt]
+    {\scriptsize Structured dispatch records\\(1,200 eligible entries)}%
+  };
+  \node[stagebox, right=of in2] (in3) {%
+    \textbf{1c. Hardware Registry}\\[2pt]
+    {\scriptsize Generic device classes\\(zero site or OEM IDs)}%
+  };
+
+  % Middle band: Processing & alignment
+  \node[stepbox, below=8.5mm of in2] (proc) {%
+    \textbf{2. Automated Event-to-Outage Alignment \& Episode De-Duplication}\\[2pt]
+    Matches service tickets to observed telemetry interruptions within a symmetric $\pm 12$~h tolerance,\\
+    separates verified stoppages from scheduled inspections, and counts shared outages once per cohort.%
+  };
+
+  % Bottom band: Aggregated outputs
+  \node[stagebox, below=8.5mm of proc, xshift=-5.1cm, fill=DemoCtxBg, draw=DemoCtxLine] (out1) {%
+    \textbf{3a. Cohort Rates}\\[2pt]
+    {\scriptsize Annualised event counts\\by generic hardware class}%
+  };
+  \node[stagebox, below=8.5mm of proc, fill=DemoDecBg, draw=DemoDecLine] (out2) {%
+    \textbf{3b. Downtime Burden}\\[2pt]
+    {\scriptsize Observed outage hours\\per node-year (pooled)}%
+  };
+  \node[stagebox, below=8.5mm of proc, xshift=5.1cm, fill=DemoStmtBg, draw=DemoStmtLine] (out3) {%
+    \textbf{3c. Governance Audit}\\[2pt]
+    {\scriptsize Unresolved tickets \&\\zero-downtime checks}%
+  };
+
+  % Connectors
+  \draw[flowarrow] (in1.south) -- (in1.south |- proc.north);
+  \draw[flowarrow] (in2.south) -- (proc.north);
+  \draw[flowarrow] (in3.south) -- (in3.south |- proc.north);
+  \draw[flowarrow] (out1.north |- proc.south) -- (out1.north);
+  \draw[flowarrow] (proc.south) -- (out2.north);
+  \draw[flowarrow] (out3.north |- proc.south) -- (out3.north);
+\end{tikzpicture}%
+\endgroup

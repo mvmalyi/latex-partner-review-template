@@ -1,0 +1,97 @@
+% ==============================================================================
+% front-page.tex - Review Guide Cover Page (G1) and Clickable Index (G2+)
+% ==============================================================================
+% Loaded automatically by \IncludeReviewFrontMatter{front-page} in main.tex
+% (and skipped automatically when compiling with \usepackage[clean]{partnerreview}).
+%
+% How to customise for your own manuscript:
+%   1. Edit the cover-note bullets below to orient your reviewer in 60 seconds.
+%   2. Tailor (or rename) the "What is NOT disclosed" checklist on the left to
+%      match your confidentiality, ethics, or review-scope boundaries.
+%   3. Page G2 populates automatically via \PrintReviewIndex (no manual index
+%      synchronisation needed). If you prefer hand-curated rows, see the
+%      commented `reviewindextable` example at the bottom of this file.
+%
+% Tip: Avoid putting \cite{...} inside front-page.tex so citation numbering in
+% the manuscript body stays identical to your clean submission draft.
+
+% --- Page G1: Title Banner, Metadata Grid, and Auto-Computed Summary Strip ---
+\ReviewFrontBanner
+\ReviewMetadataGrid
+
+\vspace{0.4\baselineskip}
+\ReviewSummaryStrip
+\vspace{0.35\baselineskip}
+
+% --- Cover Note / Quick Review Guide ---
+\begin{reviewcallout}{Cover note and quick review guide}[PrPrimary][fontupper=\footnotesize, top=1.7mm, bottom=1.7mm, toptitle=1.4mm, bottomtitle=1.4mm]
+Dear \ReviewGreeting,
+
+Here is an annotated pre-submission copy of our manuscript for your confidentiality check and publication sign-off. To keep your review fast, only newly disclosed figures, partner-specific passages, or institutional statements are indexed (\texttt{R-01} to \texttt{R-\ReviewTotalItems}) in the right-hand margin and listed on Page~G2. Repeated mentions carry a \texttt{see~R-xx} pointer instead of a duplicate index entry, and unhighlighted pages can be skipped using the \textbf{Prev} / \textbf{Next} buttons at the top right.
+
+\vspace{0.18\baselineskip}
+\noindent\textbf{Key points at a glance:}
+\begin{itemize}[leftmargin=1.3em, topsep=1.2pt, itemsep=1.4pt, parsep=0pt]
+  \item \textbf{Aggregated performance profile:} Headline alignment outcomes and downtime rates (\reviewref[Table~1]{demo-summary-table}) sit comfortably within published urban-monitoring norms, with 64.0\% of service tickets resolving with zero operational outage and no safety incidents or site-level rankings reported.
+  \item \textbf{Operational context for leading findings:} Enclosure resealing leads fleet maintenance burden because of a multi-site preventive weather-seal upgrade campaign on older deployments rather than acute hardware unreliability (\reviewref[Sec.~3 framing]{demo-split-block}).
+  \item \textbf{Verbatim diagnostic codes for sign-off:} Four generic controller and board codes appear in the rotated summary table (\reviewref[Table~2]{demo-sideways-table}); please confirm whether these may remain verbatim or flag any to replace with generic labels.
+  \item \textbf{What was left unhighlighted:} Pure methodology, equations, sensitivity recaps, and previously published context are left unmarked so attention stays strictly on newly disclosed items requiring partner confirmation.
+\end{itemize}
+
+\vspace{0.15\baselineskip}
+\noindent\textbf{How to respond:} Feel free to reply by email referencing the badge IDs (for example, confirming that all items are approved as written, or requesting wording changes on specific badges such as \texttt{R-04} or \texttt{R-12}).
+\end{reviewcallout}
+
+\vspace{0.35\baselineskip}
+
+% --- Equal-Height Two-Column Assurance Checklist & Highlights Legend ---
+% Customise the left panel title and bullets for confidentiality, clinical/IRB
+% ethics boundaries, legal/IP checks, or co-author review scope.
+\noindent
+\begin{minipage}[t]{0.488\linewidth}
+\vspace{0pt}
+\begin{reviewcallout}{What is NOT disclosed in this manuscript}[PrCat@context@Accent][unbreakable, equal height group=frontpanels, fontupper=\footnotesize, top=1.7mm, bottom=1.7mm, toptitle=1.4mm, bottomtitle=1.4mm]
+The manuscript explicitly \textbf{excludes} all of the following identifying and commercial details:
+\begin{itemize}[leftmargin=1.2em, topsep=1.2pt, itemsep=1.2pt, parsep=0pt]
+  \item \textbf{No site, city, asset, or vendor identifiers:} station names, street coordinates, device serial numbers, and manufacturer names are omitted.
+  \item \textbf{No site- or vendor-stratified rankings:} no figure, table, or statistic compares individual sites, models, or suppliers; all outputs remain pooled at fleet or generic class level.
+  \item \textbf{No calendar-year or campaign-date series:} metrics are pooled across the full study window with no annual curves or deployment-schedule dates.
+  \item \textbf{No financial, contractual, or SLA KPIs:} tariffs, repair costs, warranty claims, service-level penalties, and revenue figures are excluded.
+  \item \textbf{No raw logs, personal data, or internal schemas:} verbatim ticket text, technician names, and internal database tables never appear.
+  \item \textbf{No proprietary datasets or internal scripts:} raw telemetry, dispatch archives, and partner-coupled pipelines remain strictly private.
+\end{itemize}
+\end{reviewcallout}
+\end{minipage}%
+\hfill%
+\begin{minipage}[t]{0.488\linewidth}
+\vspace{0pt}
+\begin{reviewcallout}{Highlights legend and PDF navigation}[PrPrimary][unbreakable, equal height group=frontpanels, fontupper=\footnotesize, top=1.7mm, bottom=1.7mm, toptitle=1.4mm, bottomtitle=1.4mm]
+\ReviewHighlightLegend
+
+\vspace{1.5pt}
+{\color{PrBoxBorder}\hrule height 0.4pt}
+\vspace{2.5pt}
+\noindent\textbf{Reading and navigating the review copy:}
+\begin{itemize}[leftmargin=1.25em, topsep=1.2pt, itemsep=1.6pt, parsep=0pt]
+  \item \textbf{Inline shading} marks specific figures or phrases; \textbf{tinted boxes} wrap multi-paragraph passages, list items, figures, or tables.
+  \item \textbf{Right-hand comment rail:} every primary highlight receives a sequential badge (\texttt{R-01}, \ldots) aligned beside the text, with optional context notes and \textbf{Check} prompts.
+  \item \textbf{Two-way PDF links:} click any row on Page~G2 to jump straight to that passage, click any margin badge (\texttt{R-xx}) to jump back here, or use \textbf{Prev} / \textbf{Next} at the top right to skip clean pages.
+\end{itemize}
+\end{reviewcallout}
+\end{minipage}
+
+\clearpage
+
+% --- Page G2+: Automatic Clickable Navigation Index ---
+% Populates automatically from every primary highlight in main.tex (no manual
+% row maintenance required). Uses `summary=` if provided, else falls back to
+% `note=`, `ask=`, or a neutral label, with auto-detected section/float labels.
+\PrintReviewIndex
+
+% --- Optional Manual Override Mode ---
+% To curate index wording or ordering manually instead of using \PrintReviewIndex,
+% comment out \PrintReviewIndex above and use `reviewindextable`:
+% \begin{reviewindextable}[Summary and check requested]
+%   \reviewindexrow{demo-coauthor}{Title page}{Confirm partner co-author listing.}
+%   \reviewindexrow{demo-summary-table}{Table~1}{Confirm headline alignment counts.}
+% \end{reviewindextable}
