@@ -1,0 +1,88 @@
+name: Build Demo PDF
+
+on:
+  push:
+    branches:
+      - main
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  build-and-verify:
+    name: Compile pdfLaTeX, Clean Mode, and LuaLaTeX
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Compile review mode (pdfLaTeX)
+        uses: xu-cheng/latex-action@v3
+        with:
+          root_file: main.tex
+          args: -pdf -g -interaction=nonstopmode -file-line-error
+
+      - name: Prepare clean-mode parity wrapper
+        run: |
+          printf '\\PassOptionsToPackage{clean}{partnerreview}\n\\input{main}\n' > _ci_clean.tex
+
+      - name: Compile clean submission mode (pdfLaTeX)
+        uses: xu-cheng/latex-action@v3
+        with:
+          root_file: _ci_clean.tex
+          args: -pdf -g -interaction=nonstopmode -file-line-error
+
+      - name: Compile review mode (LuaLaTeX)
+        uses: xu-cheng/latex-action@v3
+        with:
+          root_file: main.tex
+          args: -lualatex -g -jobname=_ci_lua -interaction=nonstopmode -file-line-error
+
+      - name: Audit build logs and pagination parity
+        run: |
+          python3 - <<'PY'
+          import pathlib, re, sys
+
+          checks = [
+              ("pdfLaTeX review", pathlib.Path("main.pdf"), pathlib.Path("main.log"), 11),
+              ("Clean mode parity", pathlib.Path("_ci_clean.pdf"), pathlib.Path("_ci_clean.log"), 9),
+              ("LuaLaTeX review", pathlib.Path("_ci_lua.pdf"), pathlib.Path("_ci_lua.log"), 11),
+          ]
+
+          failed = False
+          for label, pdf_path, log_path, expected_pages in checks:
+              if not pdf_path.exists():
+                  print(f"FAIL [{label}]: missing {pdf_path}")
+                  failed = True
+                  continue
+              txt = log_path.read_text(errors="ignore")
+              joined = txt.replace("\r\n", "").replace("\n", "")
+              m = re.search(r"Output written on .*?\((\d+) pages?", joined)
+              pages = int(m.group(1)) if m else -1
+              warns = [
+                  line for line in txt.splitlines()
+                  if any(k in line for k in ("Warning:", "Overfull", "Underfull", "Undefined", "Error:", "! "))
+              ]
+              print(f"[{label}] pages={pages} (expected {expected_pages}), issues={len(warns)}")
+              for w in warns[:20]:
+                  print("  ", w)
+              if pages != expected_pages or warns:
+                  failed = True
+
+          if failed:
+              sys.exit(1)
+          print("All three CI builds passed with zero issues and exact pagination parity.")
+          PY
+
+      - name: Upload compiled PDFs
+        uses: actions/upload-artifact@v4
+        with:
+          name: compiled-demo-pdfs
+          path: |
+            main.pdf
+            _ci_clean.pdf
+            _ci_lua.pdf
+          retention-days: 14
