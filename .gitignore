@@ -1,0 +1,67 @@
+# ==============================================================================
+# LaTeX Build & Auxiliary Artefacts
+# ==============================================================================
+*.aux
+*.dvi
+*.fdb_latexmk
+*.fls
+*.idx
+*.ilg
+*.ind
+*.loa
+*.lof
+*.log
+*.lol
+*.lot
+*.nav
+*.nlo
+*.nls
+*.out
+*.ps
+*.snm
+*.tcbtemp
+*.thm
+*.toc
+*.vrb
+*.xdv
+
+# Glossaries & Acronyms
+*.acn
+*.acr
+*.alg
+*.glg
+*.glo
+*.gls
+*.glsdefs
+*.ist
+
+# BibTeX & Biber
+*.bbl
+*.bcf
+*.blg
+*.brf
+*.run.xml
+
+# SyncTeX
+*.synctex
+*.synctex.gz
+*.synctex(busy)
+
+# Compiled top-level PDFs (curated docs/ and assets/ PDFs remain tracked)
+/*.pdf
+!docs/**/*.pdf
+!assets/**/*.pdf
+
+# Optional out-of-tree build directories
+build/
+out/
+
+# ==============================================================================
+# OS & Editor Files
+# ==============================================================================
+.DS_Store
+Thumbs.db
+*~
+*.bak
+*.swp
+*.swo

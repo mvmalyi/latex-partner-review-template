@@ -1,0 +1,22 @@
+cff-version: 1.2.0
+title: "LaTeX Partner Review Template"
+message: "If you use this LaTeX template or bundled AI skill to prepare a partner review copy, please cite it using these metadata."
+type: software
+authors:
+  - family-names: "Malyi"
+    given-names: "Max"
+    orcid: "https://orcid.org/0000-0002-1503-9798"
+repository-code: "https://github.com/mvmalyi/latex-partner-review-template"
+url: "https://github.com/mvmalyi/latex-partner-review-template"
+abstract: "A standalone LaTeX package, review-copy template, and portable AI agent skill for sharing annotated pre-submission manuscripts with industry partners, ethics committees, or co-authors. Preserves the host manuscript text block while adding a clickable front-page review guide, an auto-stacked right-hand comment rail, and clean-page-skipping PDF navigation."
+keywords:
+  - "latex"
+  - "latex-template"
+  - "academic-writing"
+  - "manuscript-review"
+  - "confidentiality-review"
+  - "partner-approval"
+  - "ai-skill"
+license: MIT
+version: "0.1.0"
+date-released: "2026-12-02"
