@@ -2126,14 +2126,23 @@
 }
 
 % Modular 4-column metadata header grid
+\newlength{\pr@meta@labelw}
+\newlength{\pr@meta@tmpw}
 \NewDocumentCommand{\ReviewMetadataGrid}{}{%
+  \begingroup
+  \settowidth{\pr@meta@labelw}{\textbf{Manuscript:}}%
+  \settowidth{\pr@meta@tmpw}{\textbf{Authors:}}\ifdim\pr@meta@tmpw>\pr@meta@labelw \setlength{\pr@meta@labelw}{\pr@meta@tmpw}\fi
+  \settowidth{\pr@meta@tmpw}{\textbf{Contact:}}\ifdim\pr@meta@tmpw>\pr@meta@labelw \setlength{\pr@meta@labelw}{\pr@meta@tmpw}\fi
+  \settowidth{\pr@meta@tmpw}{\textbf{Version:}}\ifdim\pr@meta@tmpw>\pr@meta@labelw \setlength{\pr@meta@labelw}{\pr@meta@tmpw}\fi
+  \renewcommand{\arraystretch}{1.12}%
   \noindent
-  \begin{tabularx}{\linewidth}{@{}l X l l@{}}
-    \textbf{Manuscript:} & \multicolumn{3}{@{}p{\dimexpr\linewidth-2.7cm\relax}@{}}{\ReviewManuscriptTitle} \\[2pt]
+  \begin{tabularx}{\linewidth}{@{}l@{\hspace{0.9em}} >{\RaggedRight\arraybackslash}X @{\hspace{1.8em}} l@{\hspace{0.9em}} l@{}}
+    \textbf{Manuscript:} & \multicolumn{3}{@{} >{\RaggedRight\arraybackslash}p{\dimexpr\linewidth-\pr@meta@labelw-0.9em\relax} @{}}{\ReviewManuscriptTitle} \\[1.5pt]
     \textbf{Authors:}    & \ReviewAuthors       & \textbf{Prepared for:} & \ReviewRecipient \\
     \textbf{Contact:}    & \ReviewCorresponding & \textbf{Target venue:} & \ReviewTargetVenue \\
     \textbf{Version:}    & \ReviewVersion       & \textbf{Date:}         & \ReviewDate \\
   \end{tabularx}%
+  \endgroup
 }
 
 % Front-page callout box (supports optional accent colour and extra tcolorbox options)
