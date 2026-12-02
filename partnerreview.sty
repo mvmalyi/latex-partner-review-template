@@ -1,0 +1,2248 @@
+% ==============================================================================
+% partnerreview.sty - Annotated Partner-Review Copy Package for LaTeX Manuscripts
+% ==============================================================================
+% Wraps an existing LaTeX manuscript in a partner-review layout without altering
+% the host text block, line breaks, float placement, or citation order.
+%
+% Key features:
+%   1. Parametric page expansion: reads the host manuscript's active page width,
+%      height, and margins at end of preamble, preserves \textwidth and
+%      \textheight identically, and appends a right-hand comment rail.
+%   2. One-flag Clean Mode (`\usepackage[clean]{partnerreview}`): turns all
+%      highlights, wrappers, and front matter transparent so you can verify
+%      exact pagination parity or produce a submission-ready PDF instantly.
+%   3. Customisable triage categories & badge prefixes (default: Decision,
+%      Context, Statement; prefix `R-` -> R-01, R-02, ...).
+%   4. Auto-generated yet overridable front-page navigation index
+%      (`\PrintReviewIndex` or manual `\reviewindexrow`) with two-way links,
+%      auto-computed executive summary stats, and skip-clean-page Prev/Next
+%      header buttons.
+%   5. Shipout-foreground 3-pass auto-stacking margin rail (via zref-savepos)
+%      with non-overlapping card placement, bottom-of-page upward packing,
+%      aligned multi-page continuation badges (even below top floats), and
+%      automatic upright cards for rotated `sidewaystable` / `sidewaysfigure`.
+%   6. Dual-engine inline highlighting: uses `soul` under pdfLaTeX (fully
+%      Overleaf-compatible) and auto-switches to `lua-ul` under LuaLaTeX.
+%
+% Package options:
+%   prefix=<str>      Sequential badge prefix (default: R-)
+%   railwidth=<dim>   Width of the right-hand comment rail (default: 66mm)
+%   railgap=<dim>     Gap between manuscript text block and rail cards (7mm)
+%   railouter=<dim>   Outer margin beyond the comment rail (default: 10mm)
+%   root=<path>       Parent manuscript directory (e.g. root=../); wires
+%                     \graphicspath, \input@path, and \bibliography safely.
+%   clean             Disable all review chrome, shading, rail, and front guide.
+%
+% License: MIT (see LICENSE)
+% Repository: https://github.com/mvmalyi/latex-partner-review-template
+% ==============================================================================
+
+\NeedsTeXFormat{LaTeX2e}[2022/06/01]
+\ProvidesPackage{partnerreview}[2026/12/02 v0.1.0 Partner-review copy wrapper and navigation engine]
+
+% ==============================================================================
+% 1. PACKAGE OPTIONS (l3keys + Modern LaTeX2e \ProcessKeyOptions)
+% ==============================================================================
+\ExplSyntaxOn
+
+\bool_new:N \g_pr_clean_bool
+\tl_new:N   \g_pr_prefix_tl
+\tl_new:N   \g_pr_root_tl
+\dim_new:N  \g_pr_rail_width_dim
+\dim_new:N  \g_pr_rail_gap_dim
+\dim_new:N  \g_pr_rail_outer_dim
+\dim_new:N  \g_pr_min_top_dim
+\dim_new:N  \g_pr_min_bottom_dim
+\dim_new:N  \g_pr_headheight_dim
+\dim_new:N  \g_pr_headsep_dim
+
+\tl_gset:Nn  \g_pr_prefix_tl      { R- }
+\tl_gclear:N \g_pr_root_tl
+\dim_gset:Nn \g_pr_rail_width_dim { 66mm }
+\dim_gset:Nn \g_pr_rail_gap_dim   { 7mm }
+\dim_gset:Nn \g_pr_rail_outer_dim { 10mm }
+\dim_gset:Nn \g_pr_min_top_dim    { 19mm }
+\dim_gset:Nn \g_pr_min_bottom_dim { 13mm }
+\dim_gset:Nn \g_pr_headheight_dim { 24pt }
+\dim_gset:Nn \g_pr_headsep_dim    { 4.5mm }
+
+\keys_define:nn { partnerreview }
+  {
+    clean      .bool_gset:N = \g_pr_clean_bool,
+    clean      .default:n   = true,
+    prefix     .tl_gset:N   = \g_pr_prefix_tl,
+    root       .tl_gset:N   = \g_pr_root_tl,
+    railwidth  .dim_gset:N  = \g_pr_rail_width_dim,
+    railgap    .dim_gset:N  = \g_pr_rail_gap_dim,
+    railouter  .dim_gset:N  = \g_pr_rail_outer_dim,
+  }
+
+\ProcessKeyOptions[partnerreview]
+
+% Normalise root path so both `root=..` and `root=../` work identically
+\tl_if_empty:NF \g_pr_root_tl
+  {
+    \regex_replace_once:nnN { /* \Z } { / } \g_pr_root_tl
+  }
+
+% Public runtime customisation helpers usable in the preamble
+\NewDocumentCommand{\SetReviewBadgePrefix}{m}{%
+  \tl_gset:Nn \g_pr_prefix_tl {#1}%
+}
+\NewDocumentCommand{\SetReviewManuscriptRoot}{m}{%
+  \tl_gset:Nn \g_pr_root_tl {#1}%
+  \tl_if_empty:NF \g_pr_root_tl
+    { \regex_replace_once:nnN { /* \Z } { / } \g_pr_root_tl }%
+}
+
+\ExplSyntaxOff
+
+% ==============================================================================
+% 2. REQUIRED STANDARD PACKAGES
+% ==============================================================================
+\RequirePackage{iftex}
+\RequirePackage{xcolor}
+\RequirePackage{graphicx}
+
+% Resource-path wiring (active in BOTH review mode and clean mode so `root=../`
+% compiles identically when toggling `[clean]` for pagination checks).
+\ExplSyntaxOn
+\cs_new_protected:Npn \pr_setup_root_paths:
+  {
+    \tl_if_empty:NTF \g_pr_root_tl
+      {
+        \providecommand*{\Ginput@path}{}
+        \g@addto@macro\Ginput@path{{./}{assets/}{figures/}}
+      }
+      {
+        \edef\pr@rootpath{\tl_use:N \g_pr_root_tl}
+        \providecommand*{\Ginput@path}{}
+        \exp_args:NNx \g@addto@macro \Ginput@path
+          { {\pr@rootpath}{\pr@rootpath assets/}{\pr@rootpath figures/}{\pr@rootpath appendix/}{./} }
+        \providecommand*{\input@path}{}
+        \exp_args:NNx \g@addto@macro \input@path { {\pr@rootpath} }
+      }
+  }
+
+% Redirect \bibliographystyle and \bibliography cleanly when `root=` is set:
+%   - System .bst styles (e.g. IEEEtran, plain, unsrt) stay untouched; local
+%     .bst files living in `root` resolve automatically.
+%   - Each comma-separated .bib name checks `root` before falling back locally,
+%     and \input@path is emptied during \OrigBibliography so local main.bbl is
+%     always built and read instead of a stale parent main.bbl.
+\tl_new:N \l_pr_bib_rewritten_tl
+\seq_new:N \l_pr_bib_entries_seq
+\seq_new:N \l_pr_bib_resolved_seq
+
+\cs_new_protected:Npn \pr_install_bib_redirect:
+  {
+    \tl_if_empty:NF \g_pr_root_tl
+      {
+        \cs_if_exist:NF \pr@orig@bibliographystyle
+          {
+            \let\pr@orig@bibliographystyle\bibliographystyle
+            \let\pr@orig@bibliography\bibliography
+            \renewcommand{\bibliographystyle}[1]{%
+              \IfFileExists{\tl_use:N \g_pr_root_tl ##1.bst}%
+                {\pr@orig@bibliographystyle{\tl_use:N \g_pr_root_tl ##1}}%
+                {\pr@orig@bibliographystyle{##1}}%
+            }%
+            \renewcommand{\bibliography}[1]{%
+              \seq_set_from_clist:Nn \l_pr_bib_entries_seq {##1}%
+              \seq_clear:N \l_pr_bib_resolved_seq
+              \seq_map_inline:Nn \l_pr_bib_entries_seq
+                {
+                  \IfFileExists{\tl_use:N \g_pr_root_tl ####1.bib}
+                    { \seq_put_right:Nx \l_pr_bib_resolved_seq { \tl_use:N \g_pr_root_tl ####1 } }
+                    { \seq_put_right:Nn \l_pr_bib_resolved_seq { ####1 } }
+                }%
+              \tl_set:Nx \l_pr_bib_rewritten_tl { \seq_use:Nn \l_pr_bib_resolved_seq {,} }%
+              \begingroup
+                \let\input@path\@empty
+                \exp_args:NV \pr@orig@bibliography \l_pr_bib_rewritten_tl
+              \endgroup
+            }%
+          }
+      }
+  }
+
+\AddToHook{begindocument/before}{%
+  \pr_setup_root_paths:
+  \pr_install_bib_redirect:
+}
+\ExplSyntaxOff
+
+% ==============================================================================
+% 3. METADATA MACROS (FAMILIAR ARTICLE-HEADER INTERFACE)
+% ==============================================================================
+% Override any of these in your wrapper main.tex before \begin{document}.
+\newcommand{\ReviewTitle}{Manuscript Review Copy for Partner Approval}
+\newcommand{\ReviewManuscriptTitle}{Untitled Manuscript Draft}
+\newcommand{\ReviewRecipient}{Partner Organisation}
+\newcommand{\ReviewGreeting}{Colleagues}
+\newcommand{\ReviewTargetVenue}{Target journal}
+\newcommand{\ReviewAuthors}{Author List}
+\newcommand{\ReviewCorresponding}{Corresponding Author (\texttt{author@example.edu})}
+\newcommand{\ReviewVersion}{Pre-submission review copy}
+\newcommand{\ReviewStatusLabel}{REVIEW COPY FOR \MakeUppercase{\ReviewRecipient}}
+\newcommand{\ReviewDate}{%
+  \number\day~\ifcase\month\or January\or February\or March\or April%
+  \or May\or June\or July\or August\or September\or October%
+  \or November\or December\fi\space\number\year
+}
+% Backward-friendly aliases matching common naming preferences
+\newcommand{\ReviewCopyTitle}{\ReviewTitle}
+\newcommand{\ReviewTargetJournal}{\ReviewTargetVenue}
+
+% ==============================================================================
+% 4. CLEAN MODE SHORT-CIRCUIT (`\usepackage[clean]{partnerreview}`)
+% ==============================================================================
+% When `clean` is enabled, all highlight macros, environments, and front-matter
+% commands become transparent no-ops so the document renders identically to the
+% unannotated host manuscript without touching body markup.
+\ExplSyntaxOn
+\bool_if:NT \g_pr_clean_bool
+  {
+    % Inline highlights pass text through unshaded
+    \NewDocumentCommand{\hlcheck}{o m}{#2}
+    \NewDocumentCommand{\hlcontext}{o m}{#2}
+    \NewDocumentCommand{\hlboundary}{o m}{#2}
+    \NewDocumentCommand{\hlstatement}{o m}{#2}
+    \NewDocumentCommand{\hlreview}{o m m}{#3}
+    \NewDocumentCommand{\hlmark}{o m}{}
+
+    % Block, float, and list-item wrappers pass content through transparently
+    \NewDocumentEnvironment{hlblock}{o m}{\ignorespaces}{\ifhmode\par\fi\ignorespacesafterend}
+    \NewDocumentEnvironment{hlfloat}{o m}{\ignorespaces}{\ifhmode\par\fi\ignorespacesafterend}
+    \NewDocumentCommand{\hlitem}{o m +m}{\item #3}
+
+    % Front-guide and body-transition wrappers become no-ops
+    \NewDocumentCommand{\IncludeReviewFrontMatter}{m}{}
+    \NewDocumentEnvironment{ReviewFrontMatter}{+b}{}{}
+    \NewDocumentCommand{\StartManuscriptBody}{}{}
+
+    % Category/customisation & front-page UI stubs (safe if left in preamble)
+    \NewDocumentCommand{\DefineReviewCategory}{m m m m m m +m}{}
+    \NewDocumentCommand{\ConfigureReviewCategory}{m m}{}
+    \NewDocumentCommand{\ReviewFrontBanner}{}{}
+    \NewDocumentCommand{\ReviewMetadataGrid}{}{}
+    \NewDocumentCommand{\ReviewSummaryStrip}{}{}
+    \NewDocumentCommand{\ReviewHighlightLegend}{}{}
+    \NewDocumentCommand{\PrintReviewIndex}{o}{}
+    \NewDocumentEnvironment{reviewindextable}{o +b}{}{}
+    \NewDocumentCommand{\reviewindexrow}{m m m}{}
+    \NewDocumentCommand{\reviewref}{O{highlighted~item} m}{#1}
+    \NewDocumentCommand{\ReviewStatCard}{m m m}{}
+    \NewDocumentCommand{\reviewstatcard}{m m m}{}
+    \NewDocumentEnvironment{reviewcallout}{m o o +b}{}{}
+    \NewDocumentCommand{\ReviewFirstHighlightButton}{}{}
+    \NewExpandableDocumentCommand{\ReviewHighlightedPages}{}{0}
+    \NewExpandableDocumentCommand{\ReviewManuscriptPages}{}{0}
+    \NewExpandableDocumentCommand{\ReviewTotalItems}{}{0}
+    \NewExpandableDocumentCommand{\ReviewCategoryCount}{m}{0}
+    \NewExpandableDocumentCommand{\ReviewDecisionCount}{}{0}
+    \NewExpandableDocumentCommand{\ReviewContextCount}{}{0}
+    \NewExpandableDocumentCommand{\ReviewStatementCount}{}{0}
+
+    \ExplSyntaxOff
+    \expandafter\endinput
+  }
+\ExplSyntaxOff
+
+% ==============================================================================
+% 5. REVIEW-MODE PACKAGES & ENGINE DETECTION
+% ==============================================================================
+\RequirePackage{geometry}
+\RequirePackage{tikz}
+\RequirePackage{tcolorbox}
+\tcbuselibrary{skins,breakable,xparse}
+\RequirePackage{fancyhdr}
+\RequirePackage{xltabular}
+\RequirePackage{booktabs}
+\RequirePackage{ragged2e}
+\RequirePackage{enumitem}
+\RequirePackage{zref-savepos}
+
+% Dual-engine inline highlighting:
+%   - LuaLaTeX + lua-ul: immune to soul fragility (math, accents, citations).
+%   - pdfLaTeX / XeLaTeX: uses soul (100% standard TeX Live & Overleaf safe).
+\newif\ifpr@useluaul
+\pr@useluaulfalse
+\ifLuaTeX
+  \IfFileExists{lua-ul.sty}{%
+    \RequirePackage{luacolor}%
+    \RequirePackage{lua-ul}%
+    \pr@useluaultrue
+  }{%
+    \RequirePackage{soul}%
+  }%
+\else
+  \RequirePackage{soul}%
+\fi
+
+% Register common LaTeX inline commands for soul when active
+\ifpr@useluaul\else
+  \soulregister\cite7
+  \soulregister\citep7
+  \soulregister\citet7
+  \soulregister\ref7
+  \soulregister\pageref7
+  \soulregister\eqref7
+  \soulregister\autoref7
+  \soulregister\cref7
+  \soulregister\Cref7
+  \soulregister\emph7
+  \soulregister\textit7
+  \soulregister\textbf7
+  \soulregister\texttt7
+  \soulregister\textsuperscript7
+  \soulregister\mbox7
+\fi
+
+% UI chrome palette (self-contained defaults; override via \definecolor if desired)
+\definecolor{PrPrimary}{HTML}{00325F}
+\definecolor{PrAccentLink}{HTML}{0066CC}
+\definecolor{PrRailBg}{HTML}{F8FAFC}
+\definecolor{PrRailRule}{HTML}{D6DFE8}
+\definecolor{PrBoxBg}{HTML}{F7F9FC}
+\definecolor{PrBoxBorder}{HTML}{C5D3E3}
+\definecolor{PrMutedText}{HTML}{6B7280}
+\definecolor{PrDisabledBg}{HTML}{F1F5F9}
+\definecolor{PrDisabledText}{HTML}{94A3B8}
+\definecolor{PrActivePillBg}{HTML}{EBF4FF}
+\definecolor{PrActivePillBorder}{HTML}{93C5FD}
+
+% Load hyperref and bookmark safely if the host preamble has not loaded them yet
+\@ifpackageloaded{hyperref}{}{%
+  \RequirePackage{hyperref}%
+  \hypersetup{
+    colorlinks=true,
+    linkcolor=PrAccentLink,
+    urlcolor=PrAccentLink,
+    citecolor=PrPrimary
+  }%
+}
+\@ifpackageloaded{bookmark}{}{\RequirePackage{bookmark}}
+
+% ==============================================================================
+% 6. PARAMETRIC PAGE GEOMETRY & RAIL COORDINATE ENGINE
+% ==============================================================================
+% Captures the host manuscript's exact \textwidth, \textheight, and margins at
+% the very end of the preamble (after all host packages and \geometry calls),
+% then expands the canvas to host the right-hand comment rail and header bar
+% while preserving exact text-block width and height.
+\ExplSyntaxOn
+
+\dim_new:N \g_pr_host_left_dim
+\dim_new:N \g_pr_host_top_dim
+\dim_new:N \g_pr_host_bottom_dim
+\dim_new:N \g_pr_host_textwidth_dim
+\dim_new:N \g_pr_host_textheight_dim
+\dim_new:N \g_pr_host_footskip_dim
+
+\dim_new:N \g_pr_rev_paperw_dim
+\dim_new:N \g_pr_rev_paperh_dim
+\dim_new:N \g_pr_rev_left_dim
+\dim_new:N \g_pr_rev_right_dim
+\dim_new:N \g_pr_rev_top_dim
+\dim_new:N \g_pr_rev_bottom_dim
+\dim_new:N \g_pr_rev_footskip_dim
+
+% Derived physical coordinates for background rail and foreground card placement
+\dim_new:N \g_pr_rail_bg_left_dim
+\dim_new:N \g_pr_rail_bg_right_dim
+\dim_new:N \g_pr_rail_bg_top_dim
+\dim_new:N \g_pr_rail_bg_bottom_dim
+\dim_new:N \g_pr_rail_card_x_dim
+\dim_new:N \g_pr_rail_min_y_dim
+\dim_new:N \g_pr_rail_max_y_dim
+\dim_new:N \g_pr_rail_card_gap_dim
+\dim_new:N \g_pr_front_bottom_dim
+
+\dim_gset:Nn \g_pr_rail_card_gap_dim { 2.8mm }
+
+\cs_new_protected:Npn \pr_apply_parametric_geometry:
+  {
+    % 1. Measure active host manuscript geometry
+    \dim_gset:Nn \g_pr_host_left_dim       { 1in + \hoffset + \oddsidemargin }
+    \dim_gset:Nn \g_pr_host_textwidth_dim  { \textwidth }
+    \dim_gset:Nn \g_pr_host_top_dim        { 1in + \voffset + \topmargin + \headheight + \headsep }
+    \dim_gset:Nn \g_pr_host_textheight_dim { \textheight }
+    \dim_gset:Nn \g_pr_host_bottom_dim
+      { \paperheight - \g_pr_host_top_dim - \g_pr_host_textheight_dim }
+    \dim_gset:Nn \g_pr_host_footskip_dim   { \footskip }
+
+    % Guard against pathological negative or tiny margins
+    \dim_compare:nNnT { \g_pr_host_left_dim } < { 10mm }
+      { \dim_gset:Nn \g_pr_host_left_dim { 13mm } }
+    \dim_gset:Nn \g_pr_rev_left_dim { \g_pr_host_left_dim }
+    \dim_gset:Nn \g_pr_rev_right_dim
+      { \g_pr_rail_gap_dim + \g_pr_rail_width_dim + \g_pr_rail_outer_dim }
+    \dim_gset:Nn \g_pr_rev_paperw_dim
+      { \g_pr_rev_left_dim + \g_pr_host_textwidth_dim + \g_pr_rev_right_dim }
+
+    \dim_gset:Nn \g_pr_rev_top_dim
+      { \dim_max:nn { \g_pr_host_top_dim } { \g_pr_min_top_dim } }
+    \dim_gset:Nn \g_pr_rev_bottom_dim
+      { \dim_max:nn { \g_pr_host_bottom_dim } { \g_pr_min_bottom_dim } }
+    \dim_gset:Nn \g_pr_rev_paperh_dim
+      { \g_pr_rev_top_dim + \g_pr_host_textheight_dim + \g_pr_rev_bottom_dim }
+
+    \dim_gset:Nn \g_pr_rev_footskip_dim
+      { \dim_max:nn { \g_pr_host_footskip_dim } { 7mm } }
+    \dim_gset:Nn \g_pr_front_bottom_dim
+      { \dim_max:nn { \g_pr_rev_bottom_dim } { 14mm } }
+
+    % 2. Compute exact rail background and card placement coordinates
+    %    (reproduces 200.5 mm, 204 mm, 274 mm, 16 mm, 11 mm, 17.5 mm, 290 mm
+    %     identically on A4 / 13 mm margins and scales smoothly to any paper)
+    \dim_gset:Nn \g_pr_rail_bg_left_dim
+      { \g_pr_rev_left_dim + \g_pr_host_textwidth_dim + 0.5\g_pr_rail_gap_dim }
+    \dim_gset:Nn \g_pr_rail_card_x_dim
+      { \g_pr_rev_left_dim + \g_pr_host_textwidth_dim + \g_pr_rail_gap_dim }
+    \dim_gset:Nn \g_pr_rail_bg_right_dim
+      { \g_pr_rail_card_x_dim + \g_pr_rail_width_dim + 0.4\g_pr_rail_outer_dim }
+    \dim_gset:Nn \g_pr_rail_bg_top_dim
+      { \g_pr_rev_top_dim - \g_pr_headsep_dim + 1.5mm }
+    \dim_gset:Nn \g_pr_rail_bg_bottom_dim
+      { \dim_max:nn { \g_pr_rev_bottom_dim - 2mm } { 6mm } }
+
+    \dim_gset:Nn \g_pr_rail_min_y_dim
+      { \g_pr_rev_top_dim - 1.5mm }
+    \dim_gset:Nn \g_pr_rail_max_y_dim
+      { \g_pr_rev_paperh_dim - \g_pr_rev_bottom_dim }
+
+    % 3. Apply widened one-sided review geometry (preserving exact text block)
+    \exp_args:Nx \geometry
+      {
+        paperwidth=\dim_use:N \g_pr_rev_paperw_dim,
+        paperheight=\dim_use:N \g_pr_rev_paperh_dim,
+        left=\dim_use:N \g_pr_rev_left_dim,
+        right=\dim_use:N \g_pr_rev_right_dim,
+        top=\dim_use:N \g_pr_rev_top_dim,
+        bottom=\dim_use:N \g_pr_rev_bottom_dim,
+        marginparsep=\dim_use:N \g_pr_rail_gap_dim,
+        marginparwidth=\dim_use:N \g_pr_rail_width_dim,
+        headheight=\dim_use:N \g_pr_headheight_dim,
+        headsep=\dim_use:N \g_pr_headsep_dim,
+        footskip=\dim_use:N \g_pr_rev_footskip_dim,
+        twoside=false
+      }
+  }
+
+\AddToHook{begindocument/before}{%
+  \pr_apply_parametric_geometry:
+}
+
+\ExplSyntaxOff
+
+% ==============================================================================
+% 7. CONTEXT HOOKS (AUTO-DETECTING SIDEWAYS FLOATS & ABSTRACT)
+% ==============================================================================
+\newif\ifpr@insideways
+\pr@insidewaysfalse
+\AddToHook{env/sidewaystable/begin}{\pr@insidewaystrue}
+\AddToHook{env/sidewaystable*/begin}{\pr@insidewaystrue}
+\AddToHook{env/sidewaysfigure/begin}{\pr@insidewaystrue}
+\AddToHook{env/sidewaysfigure*/begin}{\pr@insidewaystrue}
+
+\newif\ifpr@inabstract
+\pr@inabstractfalse
+\AddToHook{env/abstract/begin}{\pr@inabstracttrue}
+
+% ==============================================================================
+% 8. TIKZ / TCOLORBOX RENDERING PRIMITIVES
+% ==============================================================================
+% Compact pill button / status badge for the running header
+\newcommand{\prHeaderPill}[3]{%
+  \tikz[baseline=(pill.base)]
+    \node[
+      rectangle,
+      rounded corners=2pt,
+      draw=#2,
+      fill=#1,
+      line width=0.45pt,
+      inner xsep=4.5pt,
+      inner ysep=2.2pt,
+      font=\sffamily\scriptsize
+    ] (pill) {#3};%
+}
+
+% Solid colour-coded index badge (e.g. R-01)
+\newcommand{\prCodePill}[2]{%
+  \tikz[baseline=(badge.base)]
+    \node[
+      rectangle,
+      rounded corners=1.8pt,
+      fill=#2,
+      inner xsep=4pt,
+      inner ysep=1.6pt,
+      font=\sffamily\bfseries\scriptsize\color{white}
+    ] (badge) {#1};%
+}
+
+% Unbreakable inline box highlight safe inside \author, \affil, headings, tables
+\newcommand{\prBoxHighlight}[2]{%
+  \tikz[baseline=(hlb.base)]
+    \node[
+      rectangle,
+      rounded corners=1.2pt,
+      fill=#1,
+      inner xsep=2pt,
+      inner ysep=1.3pt,
+      outer sep=0pt
+    ] (hlb) {#2};%
+}
+
+% Compact badge-only strip in the margin rail (when note and ask are both empty)
+% Args: #1=clickable pill, #2=category label, #3=accent colour, #4=block bg colour
+\newcommand{\prRenderBadgeOnly}[4]{%
+  \normalfont\normalsize
+  \begin{tcolorbox}[
+    enhanced,
+    colback=#4,
+    colframe=#3!45,
+    borderline west={2pt}{0pt}{#3},
+    boxrule=0.4pt,
+    arc=1.2mm,
+    left=2.2mm,right=2mm,top=1.2mm,bottom=1.2mm,
+    before skip=0pt,after skip=0pt,
+    width=\marginparwidth
+  ]
+    \raggedright\sffamily\scriptsize
+    #1\hspace{4pt}{\bfseries\color{#3}#2}\hfill{\color{PrMutedText}\tiny$\uparrow$}%
+  \end{tcolorbox}%
+}
+
+% Structured margin card (badge + optional note + optional Check prompt)
+% Args: #1=clickable pill, #2=category label, #3=accent colour, #4=body fragments
+\newcommand{\prRenderMarginCard}[4]{%
+  \normalfont\normalsize
+  \begin{tcolorbox}[
+    enhanced,
+    colback=white,
+    colframe=#3!45,
+    borderline west={2.2pt}{0pt}{#3},
+    boxrule=0.45pt,
+    arc=1.2mm,
+    left=2.4mm,right=2.2mm,top=1.6mm,bottom=1.6mm,
+    before skip=0pt,after skip=0pt,
+    width=\marginparwidth
+  ]
+    \raggedright\sffamily\scriptsize
+    #1\hspace{4pt}{\bfseries\color{#3}#2}\hfill{\color{PrMutedText}\tiny$\uparrow$}\par
+    #4%
+  \end{tcolorbox}%
+}
+
+\newcommand{\prCardNote}[1]{%
+  \vspace{2.5pt}%
+  {\fontsize{7.8}{9.6}\selectfont\color{black!85}#1\par}%
+}
+
+\newcommand{\prCardAsk}[2]{%
+  \vspace{2.5pt}%
+  {\color{#1!25}\hrule height 0.35pt}%
+  \vspace{2pt}%
+  {\fontsize{7.6}{9.4}\selectfont\color{#1}\textbf{Check:}~#2\par}%
+}
+
+% Continuation pill for multi-page hlblock fragments
+% Args: #1=clickable pill, #2=accent colour, #3=block bg colour
+\newcommand{\prRenderContBadge}[3]{%
+  \normalfont\normalsize
+  \begin{tcolorbox}[
+    enhanced,
+    colback=#3,
+    colframe=#2!35,
+    borderline west={1.8pt}{0pt}{#2!70},
+    boxrule=0.35pt,
+    arc=1.2mm,
+    left=2mm,right=2mm,top=1.1mm,bottom=1.1mm,
+    before skip=0pt,after skip=0pt,
+    width=\marginparwidth
+  ]
+    \raggedright\sffamily\scriptsize\color{#2}%
+    #1\hspace{4pt}(continued)\hfill{\color{PrMutedText}\tiny$\uparrow$}%
+  \end{tcolorbox}%
+}
+
+% ==============================================================================
+% 9. CATEGORY REGISTRY, TWO-PASS .AUX ENGINE & AUTO-STACKING RAIL (expl3)
+% ==============================================================================
+\newif\ifpr@inbody
+\pr@inbodyfalse
+\newif\ifpr@wastwocol
+\pr@wastwocolfalse
+
+\newcounter{pr@abspage}
+\setcounter{pr@abspage}{1}
+\newcounter{pr@itemseq}
+\setcounter{pr@itemseq}{0}
+\newcounter{pr@cardseq}
+\setcounter{pr@cardseq}{0}
+\newcounter{pr@contseq}
+\setcounter{pr@contseq}{0}
+
+% Shipout-deferred physical page token (behaves like \thepage inside \protected@write)
+\newcommand{\prTheAbsPage}{\the\value{pr@abspage}}
+
+\newsavebox{\pr@tmpbox}
+
+\ExplSyntaxOn
+
+% Ensure all required expl3 argument variants are declared cleanly
+\cs_generate_variant:Nn \tl_if_blank:nTF { VTF }
+\cs_generate_variant:Nn \tl_if_blank:nT  { VT }
+\cs_generate_variant:Nn \prop_gput:Nnn   { NVn, NVV, Nnx, Nxx }
+\cs_generate_variant:Nn \prop_put:Nnn    { Nxx }
+\cs_generate_variant:Nn \prop_get:NnN    { NxN }
+\cs_generate_variant:Nn \prop_get:NnNT   { NxNT }
+\cs_generate_variant:Nn \prop_get:NnNF   { NVNF }
+\cs_generate_variant:Nn \prop_if_in:NnF  { NxF }
+\cs_generate_variant:Nn \prop_if_in:NnTF { NVTF, NeTF }
+\cs_generate_variant:Nn \prop_item:Nn    { Ne }
+\cs_generate_variant:Nn \str_case:nnF    { VnF }
+
+% --- 9.1 Extensible Category Registry ---
+\seq_new:N  \g_pr_cat_order_seq
+\prop_new:N \g_pr_cat_alias_prop
+\prop_new:N \g_pr_cat_label_prop
+\prop_new:N \g_pr_cat_stat_prop
+\prop_new:N \g_pr_cat_legend_prop
+\prop_new:N \g_pr_cat_inline_prop
+\prop_new:N \g_pr_cat_block_prop
+\prop_new:N \g_pr_cat_accent_prop
+\prop_new:N \g_pr_cat_live_cnt_prop
+\prop_new:N \g_pr_cat_aux_cnt_prop
+
+% Resolve category alias (e.g. `boundary` -> `context`)
+\cs_new:Npn \pr_resolve_cat:n #1
+  {
+    \prop_if_in:NeTF \g_pr_cat_alias_prop {#1}
+      { \prop_item:Ne \g_pr_cat_alias_prop {#1} }
+      { #1 }
+  }
+
+% Register or overwrite a highlight category:
+%   \DefineReviewCategory{key}{BadgeLabel}{StatLabel}{InlineHex}{BlockHex}{AccentHex}{LegendText}
+\NewDocumentCommand{\DefineReviewCategory}{m m m m m m +m}{%
+  \seq_if_in:NnF \g_pr_cat_order_seq {#1}
+    { \seq_gput_right:Nn \g_pr_cat_order_seq {#1} }
+  \definecolor{PrCat@#1@Bg}{HTML}{#4}%
+  \definecolor{PrCat@#1@Block}{HTML}{#5}%
+  \definecolor{PrCat@#1@Accent}{HTML}{#6}%
+  \prop_gput:Nnn \g_pr_cat_label_prop  {#1} {#2}%
+  \prop_gput:Nnn \g_pr_cat_stat_prop   {#1} {#3}%
+  \prop_gput:Nnn \g_pr_cat_inline_prop {#1} {PrCat@#1@Bg}%
+  \prop_gput:Nnn \g_pr_cat_block_prop  {#1} {PrCat@#1@Block}%
+  \prop_gput:Nnn \g_pr_cat_accent_prop {#1} {PrCat@#1@Accent}%
+  \prop_gput:Nnn \g_pr_cat_legend_prop {#1} {#7}%
+}
+
+% Lightweight key-value customiser for an existing category:
+%   \ConfigureReviewCategory{decision}{label=Action, stat=Sign-offs, accent=9A3412, legend={...}}
+\tl_new:N \l_pr_cfg_cat_tl
+\keys_define:nn { pr / catcfg }
+  {
+    label  .code:n = { \prop_gput:NVn \g_pr_cat_label_prop \l_pr_cfg_cat_tl {#1} },
+    stat   .code:n = { \prop_gput:NVn \g_pr_cat_stat_prop  \l_pr_cfg_cat_tl {#1} },
+    legend .code:n = { \prop_gput:NVn \g_pr_cat_legend_prop \l_pr_cfg_cat_tl {#1} },
+    bg     .code:n = { \definecolor{PrCat@\l_pr_cfg_cat_tl @Bg}{HTML}{#1} },
+    block  .code:n = { \definecolor{PrCat@\l_pr_cfg_cat_tl @Block}{HTML}{#1} },
+    accent .code:n = { \definecolor{PrCat@\l_pr_cfg_cat_tl @Accent}{HTML}{#1} },
+  }
+
+\NewDocumentCommand{\ConfigureReviewCategory}{m m}{%
+  \tl_set:Nx \l_pr_cfg_cat_tl { \pr_resolve_cat:n {#1} }%
+  \keys_set:nn { pr / catcfg } {#2}%
+}
+
+% Default three decision-oriented review categories
+\DefineReviewCategory{decision}{Decision}{Approval~checks}{FFE4B5}{FFF6E5}{B45309}{%
+  \textbf{Approval~check:}~newly~disclosed~figures,~partner-specific~counts~or~dates,~verbatim~codes,~and~consultation~notes~requiring~sign-off.%
+}
+\DefineReviewCategory{context}{Context}{Context~notes}{D6ECFA}{EEF7FD}{0369A1}{%
+  \textbf{Context~/~boundary~note:}~background~on~dataset~scope,~anonymisation~boundaries,~or~literature~framing~(included~for~context~rather~than~sensitivity).%
+}
+\DefineReviewCategory{statement}{Statement}{Institutional~statements}{D4F0DC}{EEF9F1}{15803D}{%
+  \textbf{Institutional~statement:}~co-author~listing~and~affiliation,~Acknowledgements,~Competing~Interest,~Data~Availability,~and~authorship~details.%
+}
+% Support `boundary` as a built-in alias for `context`
+\prop_gput:Nnn \g_pr_cat_alias_prop { boundary } { context }
+
+% Expandable category lookups (e-expands key so token-list variables work directly)
+\cs_new:Npn \pr_cat_inline_col:n #1
+  {
+    \prop_if_in:NeTF \g_pr_cat_inline_prop {#1}
+      { \prop_item:Ne \g_pr_cat_inline_prop {#1} }
+      { \prop_item:Nn \g_pr_cat_inline_prop {decision} }
+  }
+\cs_new:Npn \pr_cat_block_col:n #1
+  {
+    \prop_if_in:NeTF \g_pr_cat_block_prop {#1}
+      { \prop_item:Ne \g_pr_cat_block_prop {#1} }
+      { \prop_item:Nn \g_pr_cat_block_prop {decision} }
+  }
+\cs_new:Npn \pr_cat_accent_col:n #1
+  {
+    \prop_if_in:NeTF \g_pr_cat_accent_prop {#1}
+      { \prop_item:Ne \g_pr_cat_accent_prop {#1} }
+      { \prop_item:Nn \g_pr_cat_accent_prop {decision} }
+  }
+\cs_new:Npn \pr_cat_label:n #1
+  {
+    \prop_if_in:NeTF \g_pr_cat_label_prop {#1}
+      { \prop_item:Ne \g_pr_cat_label_prop {#1} }
+      { Review }
+  }
+
+% --- 9.2 Internal Two-Pass State ---
+\seq_new:N  \g_pr_hl_pages_seq          % Sorted unique physical pages with highlights
+\seq_new:N  \g_pr_aux_items_seq         % Ordered primary highlight IDs from .aux
+\seq_new:N  \g_pr_live_items_seq        % Ordered primary highlight IDs in current pass
+\seq_new:N  \g_pr_manual_idx_seq        % IDs referenced via manual \reviewindexrow
+\bool_new:N \g_pr_used_auto_index_bool  % True when \PrintReviewIndex was called
+
+\prop_new:N \g_pr_page_disp_prop        % abspage -> printed display page string
+\prop_new:N \g_pr_item_code_prop        % id -> R-01
+\prop_new:N \g_pr_item_cat_prop         % id -> canonical category
+\prop_new:N \g_pr_item_abs_prop         % id -> physical page number
+\prop_new:N \g_pr_item_disp_prop        % id -> printed display page string
+\prop_new:N \g_pr_item_loc_prop         % id -> location string (e.g. Table 1)
+\prop_new:N \g_pr_item_summary_prop     % id -> summary text for auto index
+\prop_new:N \g_pr_indexed_prop          % id -> 1 (present in front-page index)
+\prop_new:N \g_pr_defined_id_prop       % id -> 1 (duplicate guard in current pass)
+\prop_new:N \g_pr_live_code_prop        % id -> R-01 (current pass, for warnings)
+
+\prop_new:N \g_pr_aux_card_start_prop   % cardseq -> start abspage
+\prop_new:N \g_pr_aux_card_end_prop     % cardseq -> end abspage (multi-page hlblock)
+\prop_new:N \g_pr_aux_card_kind_prop    % cardseq -> inline|block|float|sideways
+\prop_new:N \g_pr_aux_contpos_prop      % cardseq:abspage -> contseq (for zposy)
+\prop_new:N \g_pr_card_shift_prop       % cardseq -> optional vertical shift dimen
+
+\int_new:N  \g_pr_ms_start_abs_int
+\int_new:N  \g_pr_last_shipped_abs_int
+\int_new:N  \g_pr_live_total_int
+
+\tl_new:N   \g_pr_aux_ms_pages_tl
+\tl_new:N   \g_pr_aux_total_items_tl
+\tl_gset:Nn \g_pr_aux_ms_pages_tl { -- }
+\tl_gset:Nn \g_pr_aux_total_items_tl { 0 }
+
+% Global scratch variables that survive tabularx `&` cell group boundaries
+\tl_new:N \g_pr_row_code_tl
+\tl_new:N \g_pr_row_cat_tl
+\tl_new:N \g_pr_row_disp_tl
+\tl_new:N \g_pr_row_loc_tl
+\tl_new:N \g_pr_row_summary_tl
+
+% --- 9.3 .aux Callback Readers ---
+\cs_new_protected:Npn \pr_aux_pagedisp:nn #1#2
+  {
+    \prop_gput:Nnn \g_pr_page_disp_prop {#1} {#2}
+  }
+
+\cs_new_protected:Npn \pr_aux_markpage:nn #1#2
+  {
+    \seq_if_in:NnF \g_pr_hl_pages_seq {#1}
+      { \seq_gput_right:Nn \g_pr_hl_pages_seq {#1} }
+    \prop_gput:Nnn \g_pr_page_disp_prop {#1} {#2}
+  }
+
+\cs_new_protected:Npn \pr_aux_item:nnnnnnn #1#2#3#4#5#6#7
+  {
+    \seq_if_in:NnF \g_pr_aux_items_seq {#1}
+      { \seq_gput_right:Nn \g_pr_aux_items_seq {#1} }
+    \prop_gput:Nnn \g_pr_item_code_prop    {#1} {#2}
+    \prop_gput:Nnn \g_pr_item_cat_prop     {#1} {#3}
+    \prop_gput:Nnn \g_pr_item_abs_prop     {#1} {#4}
+    \prop_gput:Nnn \g_pr_item_disp_prop    {#1} {#5}
+    \prop_gput:Nnn \g_pr_item_loc_prop     {#1} {#6}
+    \prop_gput:Nnn \g_pr_item_summary_prop {#1} {#7}
+  }
+
+\cs_new_protected:Npn \pr_aux_indexed:n #1
+  {
+    \prop_gput:Nnn \g_pr_indexed_prop {#1} {1}
+  }
+
+\cs_new_protected:Npn \pr_aux_card:nnn #1#2#3
+  {
+    \prop_gput:Nnn \g_pr_aux_card_start_prop {#1} {#2}
+    \prop_gput:Nnn \g_pr_aux_card_kind_prop  {#1} {#3}
+    \seq_if_exist:cF { g_pr_page_cards_#2_seq }
+      { \seq_new:c { g_pr_page_cards_#2_seq } }
+    \seq_gput_right:cn { g_pr_page_cards_#2_seq } { main:#1:#3 }
+  }
+
+\cs_new_protected:Npn \pr_aux_cardend:nn #1#2
+  {
+    \prop_gput:Nnn \g_pr_aux_card_end_prop {#1} {#2}
+  }
+
+\cs_new_protected:Npn \pr_aux_contpos:nnn #1#2#3
+  {
+    % #1=cardseq, #2=abspage, #3=contseq
+    \prop_gput:Nnn \g_pr_aux_contpos_prop {#1:#2} {#3}
+  }
+
+\cs_new_protected:Npn \pr_aux_totals:nn #1#2
+  {
+    \tl_gset:Nn \g_pr_aux_ms_pages_tl {#1}
+    \tl_gset:Nn \g_pr_aux_total_items_tl {#2}
+  }
+
+\cs_new_protected:Npn \pr_aux_catcnt:nn #1#2
+  {
+    \prop_gput:Nnn \g_pr_cat_aux_cnt_prop {#1} {#2}
+  }
+
+\cs_new_eq:NN \pr@aux@pagedisp \pr_aux_pagedisp:nn
+\cs_new_eq:NN \pr@aux@markpage \pr_aux_markpage:nn
+\cs_new_eq:NN \pr@aux@item     \pr_aux_item:nnnnnnn
+\cs_new_eq:NN \pr@aux@indexed  \pr_aux_indexed:n
+\cs_new_eq:NN \pr@aux@card     \pr_aux_card:nnn
+\cs_new_eq:NN \pr@aux@cardend  \pr_aux_cardend:nn
+\cs_new_eq:NN \pr@aux@contpos  \pr_aux_contpos:nnn
+\cs_new_eq:NN \pr@aux@totals   \pr_aux_totals:nn
+\cs_new_eq:NN \pr@aux@catcnt   \pr_aux_catcnt:nn
+
+% Expand multi-page hlblock continuations and sort highlighted pages once .aux loads
+\AtBeginDocument{
+  \prop_map_inline:Nn \g_pr_aux_card_end_prop
+    {
+      % #1 = cardseq, #2 = end abspage
+      \prop_get:NnNT \g_pr_aux_card_start_prop {#1} \l_tmpa_tl
+        {
+          \int_compare:nNnT {#2} > {\l_tmpa_tl}
+            {
+              \int_step_inline:nnn { \l_tmpa_tl + 1 } {#2}
+                {
+                  \seq_if_exist:cF { g_pr_page_cards_##1_seq }
+                    { \seq_new:c { g_pr_page_cards_##1_seq } }
+                  \seq_gput_right:cn { g_pr_page_cards_##1_seq } { cont:#1:cont }
+                  \seq_if_in:NnF \g_pr_hl_pages_seq {##1}
+                    { \seq_gput_right:Nn \g_pr_hl_pages_seq {##1} }
+                }
+            }
+        }
+    }
+  \seq_gsort:Nn \g_pr_hl_pages_seq
+    {
+      \int_compare:nNnTF {#1} > {#2}
+        { \sort_return_swapped: }
+        { \sort_return_same: }
+    }
+}
+
+% --- 9.4 Public Summary Metric Macros ---
+\NewExpandableDocumentCommand{\ReviewHighlightedPages}{}{%
+  \seq_count:N \g_pr_hl_pages_seq
+}
+\NewExpandableDocumentCommand{\ReviewManuscriptPages}{}{%
+  \tl_use:N \g_pr_aux_ms_pages_tl
+}
+\NewExpandableDocumentCommand{\ReviewTotalItems}{}{%
+  \tl_use:N \g_pr_aux_total_items_tl
+}
+\NewExpandableDocumentCommand{\ReviewCategoryCount}{m}{%
+  \prop_if_in:NnTF \g_pr_cat_aux_cnt_prop {#1}
+    { \prop_item:Nn \g_pr_cat_aux_cnt_prop {#1} }
+    { 0 }
+}
+\NewExpandableDocumentCommand{\ReviewDecisionCount}{}{\ReviewCategoryCount{decision}}
+\NewExpandableDocumentCommand{\ReviewContextCount}{}{\ReviewCategoryCount{context}}
+\NewExpandableDocumentCommand{\ReviewStatementCount}{}{\ReviewCategoryCount{statement}}
+
+% --- 9.5 Sequential Code Formatting (e.g. R-01, R-02, ..., R-10) ---
+\cs_new:Npn \pr_format_code:n #1
+  {
+    \tl_use:N \g_pr_prefix_tl
+    \int_compare:nNnT {#1} < {10} {0}\int_eval:n {#1}
+  }
+
+% --- 9.6 Prev / Next / Status Computation for Running Header ---
+\int_new:N \l_pr_cur_int
+\int_new:N \l_pr_prev_int
+\int_new:N \l_pr_next_int
+\int_new:N \l_pr_pos_int
+\int_new:N \l_pr_idx_int
+\tl_new:N  \l_pr_tmp_disp_tl
+
+\cs_new_protected:Npn \pr_compute_nav_for_current_page:
+  {
+    \int_set:Nn \l_pr_cur_int { \value{pr@abspage} }
+    \int_zero:N \l_pr_prev_int
+    \int_zero:N \l_pr_next_int
+    \int_zero:N \l_pr_pos_int
+    \int_zero:N \l_pr_idx_int
+    \seq_map_inline:Nn \g_pr_hl_pages_seq
+      {
+        \int_incr:N \l_pr_idx_int
+        \int_compare:nNnTF {##1} < {\l_pr_cur_int}
+          { \int_set:Nn \l_pr_prev_int {##1} }
+          {
+            \int_compare:nNnTF {##1} = {\l_pr_cur_int}
+              { \int_set_eq:NN \l_pr_pos_int \l_pr_idx_int }
+              {
+                \int_compare:nNnT {\l_pr_next_int} = {0}
+                  { \int_set:Nn \l_pr_next_int {##1} }
+              }
+          }
+      }
+  }
+
+\cs_new_protected:Npn \pr_lookup_page_disp:nN #1#2
+  {
+    \exp_args:NNx \prop_get:NnNF \g_pr_page_disp_prop {#1} #2
+      { \tl_set:Nx #2 {#1} }
+  }
+
+\cs_new_protected:Npn \pr_render_nav_bar:
+  {
+    \pr_compute_nav_for_current_page:
+    % 1. Page-status pill
+    \int_compare:nNnTF {\l_pr_pos_int} > {0}
+      {
+        \tl_set:Nx \l_tmpa_tl { \pr_cat_block_col:n {decision} }
+        \tl_set:Nx \l_tmpb_tl { \pr_cat_accent_col:n {decision} }
+        \prHeaderPill{\l_tmpa_tl}{\l_tmpb_tl!55}{%
+          \color{\l_tmpb_tl}\textbf{Highlighted~page~\int_use:N\l_pr_pos_int\space of~\seq_count:N\g_pr_hl_pages_seq}%
+        }
+      }
+      {
+        \prHeaderPill{PrDisabledBg}{PrRailRule}{%
+          \color{PrMutedText}No~highlights~on~this~page%
+        }
+      }
+    \hspace{5pt}%
+    % 2. Previous highlighted page button
+    \int_compare:nNnTF {\l_pr_prev_int} > {0}
+      {
+        \pr_lookup_page_disp:nN { \int_use:N \l_pr_prev_int } \l_pr_tmp_disp_tl
+        \hyperlink{pr:abs:\int_use:N\l_pr_prev_int}{%
+          \prHeaderPill{PrActivePillBg}{PrActivePillBorder}{%
+            \color{PrPrimary}\textbf{$\leftarrow$~Prev}\space{\color{PrAccentLink}(p.~\tl_use:N\l_pr_tmp_disp_tl)}%
+          }%
+        }
+      }
+      {
+        \prHeaderPill{PrDisabledBg}{PrRailRule}{%
+          \color{PrDisabledText}$\leftarrow$~Prev%
+        }
+      }
+    \hspace{2.5pt}%
+    % 3. Return to front-page review index
+    \hyperref[pr:index]{%
+      \prHeaderPill{PrPrimary!8}{PrPrimary!45}{%
+        \color{PrPrimary}\textbf{$\uparrow$~Review~index}%
+      }%
+    }
+    \hspace{2.5pt}%
+    % 4. Next highlighted page button
+    \int_compare:nNnTF {\l_pr_next_int} > {0}
+      {
+        \pr_lookup_page_disp:nN { \int_use:N \l_pr_next_int } \l_pr_tmp_disp_tl
+        \hyperlink{pr:abs:\int_use:N\l_pr_next_int}{%
+          \prHeaderPill{PrActivePillBg}{PrActivePillBorder}{%
+            \color{PrPrimary}\textbf{Next}\space{\color{PrAccentLink}(p.~\tl_use:N\l_pr_tmp_disp_tl)}\space{\color{PrPrimary}\textbf{$\rightarrow$}}%
+          }%
+        }
+      }
+      {
+        \prHeaderPill{PrDisabledBg}{PrRailRule}{%
+          \color{PrDisabledText}Next~$\rightarrow$%
+        }
+      }
+  }
+
+\cs_new_eq:NN \prRenderNavBar \pr_render_nav_bar:
+
+% Front-page "Start review: first highlight" jump button
+\cs_new_protected:Npn \pr_render_first_hl_btn:
+  {
+    \seq_if_empty:NTF \g_pr_hl_pages_seq
+      {
+        \prHeaderPill{PrDisabledBg}{PrRailRule}{%
+          \color{PrDisabledText}First~highlight~(pending)%
+        }
+      }
+      {
+        \seq_get_left:NN \g_pr_hl_pages_seq \l_tmpa_tl
+        \pr_lookup_page_disp:nN { \tl_use:N \l_tmpa_tl } \l_pr_tmp_disp_tl
+        \hyperlink{pr:abs:\tl_use:N\l_tmpa_tl}{%
+          \prHeaderPill{PrActivePillBg}{PrActivePillBorder}{%
+            \color{PrPrimary}\textbf{Start~review:~first~highlight}\space{\color{PrAccentLink}(p.~\tl_use:N\l_pr_tmp_disp_tl)}\space{\color{PrPrimary}\textbf{$\rightarrow$}}%
+          }%
+        }
+      }
+  }
+
+\cs_new_eq:NN \ReviewFirstHighlightButton \pr_render_first_hl_btn:
+
+% --- 9.7 Shipout-Deferred .aux Writers ---
+\cs_new_protected:Npn \pr_write_page_mark:
+  {
+    \ifpr@inbody
+      \protected@write\@auxout{\let\prTheAbsPage\relax}{%
+        \string\pr@aux@markpage{\prTheAbsPage}{\thepage}%
+      }%
+    \fi
+  }
+\cs_new_eq:NN \prWritePageMark \pr_write_page_mark:
+
+% --- 9.8 Key-Value Option Parsing for All Highlight Commands ---
+\tl_new:N   \l_pr_opt_id_tl
+\tl_new:N   \l_pr_opt_note_tl
+\tl_new:N   \l_pr_opt_ask_tl
+\tl_new:N   \l_pr_opt_summary_tl
+\tl_new:N   \l_pr_opt_loc_tl
+\tl_new:N   \l_pr_opt_ref_tl
+\dim_new:N  \l_pr_opt_shift_dim
+\bool_new:N \l_pr_opt_nomargin_bool
+\bool_new:N \l_pr_opt_sideways_bool
+\bool_new:N \l_pr_opt_box_bool
+
+\keys_define:nn { pr / hl }
+  {
+    id       .tl_set:N   = \l_pr_opt_id_tl,
+    note     .tl_set:N   = \l_pr_opt_note_tl,
+    ask      .tl_set:N   = \l_pr_opt_ask_tl,
+    summary  .tl_set:N   = \l_pr_opt_summary_tl,
+    loc      .tl_set:N   = \l_pr_opt_loc_tl,
+    ref      .tl_set:N   = \l_pr_opt_ref_tl,
+    shift    .dim_set:N  = \l_pr_opt_shift_dim,
+    nomargin .bool_set:N = \l_pr_opt_nomargin_bool,
+    nomargin .default:n  = true,
+    sideways .bool_set:N = \l_pr_opt_sideways_bool,
+    sideways .default:n  = true,
+    box      .bool_set:N = \l_pr_opt_box_bool,
+    box      .default:n  = true,
+  }
+
+\cs_new_protected:Npn \pr_reset_opts:
+  {
+    \tl_clear:N \l_pr_opt_id_tl
+    \tl_clear:N \l_pr_opt_note_tl
+    \tl_clear:N \l_pr_opt_ask_tl
+    \tl_clear:N \l_pr_opt_summary_tl
+    \tl_clear:N \l_pr_opt_loc_tl
+    \tl_clear:N \l_pr_opt_ref_tl
+    \dim_zero:N \l_pr_opt_shift_dim
+    \bool_set_false:N \l_pr_opt_nomargin_bool
+    \bool_set_false:N \l_pr_opt_sideways_bool
+    \bool_set_false:N \l_pr_opt_box_bool
+  }
+
+\tl_new:N   \l_pr_active_id_tl
+\tl_new:N   \l_pr_active_code_tl
+\tl_new:N   \l_pr_active_cat_tl
+\tl_new:N   \l_pr_active_loc_tl
+\tl_new:N   \l_pr_active_summary_tl
+\bool_new:N \l_pr_active_isref_bool
+\tl_new:N   \l_pr_active_cardseq_tl
+
+% Auto-detect human-readable location label for the navigation index
+\cs_new_protected:Npn \pr_compute_auto_loc:N #1
+  {
+    \ifpr@inabstract
+      \tl_set:Nn #1 { Abstract }
+    \else
+      \int_compare:nNnTF { \value{section} } = { 0 }
+        { \tl_set:Nn #1 { Title~page } }
+        {
+          \int_compare:nNnTF { \value{subsection} } > { 0 }
+            { \tl_set:Nx #1 { Sec.\exp_not:N\nobreakspace\thesubsection } }
+            { \tl_set:Nx #1 { Sec.\exp_not:N\nobreakspace\thesection } }
+        }
+    \fi
+  }
+
+% Resolve final index summary (explicit summary -> note -> ask -> fallback)
+\cs_new_protected:Npn \pr_compute_summary:N #1
+  {
+    \tl_if_blank:VTF \l_pr_opt_summary_tl
+      {
+        \tl_if_blank:VTF \l_pr_opt_note_tl
+          {
+            \tl_if_blank:VTF \l_pr_opt_ask_tl
+              { \tl_set:Nn #1 { Highlighted~passage } }
+              { \tl_set_eq:NN #1 \l_pr_opt_ask_tl }
+          }
+          { \tl_set_eq:NN #1 \l_pr_opt_note_tl }
+      }
+      { \tl_set_eq:NN #1 \l_pr_opt_summary_tl }
+  }
+
+% Increment per-category counter in global prop
+\cs_new_protected:Npn \pr_incr_cat_count:n #1
+  {
+    \prop_get:NnNTF \g_pr_cat_live_cnt_prop {#1} \l_tmpa_tl
+      { \int_set:Nn \l_tmpa_int { \l_tmpa_tl + 1 } }
+      { \int_set:Nn \l_tmpa_int { 1 } }
+    \prop_gput:Nnx \g_pr_cat_live_cnt_prop {#1} { \int_use:N \l_tmpa_int }
+  }
+
+% Register primary highlight metadata (assigns sequential code, updates counts)
+\cs_new_protected:Npn \pr_register_item_meta:n #1
+  {
+    \tl_set:Nx \l_pr_active_cat_tl { \pr_resolve_cat:n {#1} }
+    \tl_if_empty:NTF \l_pr_opt_ref_tl
+      {
+        \bool_set_false:N \l_pr_active_isref_bool
+        \stepcounter{pr@itemseq}
+        \int_gincr:N \g_pr_live_total_int
+        \tl_set:Nx \l_pr_active_code_tl { \pr_format_code:n { \value{pr@itemseq} } }
+        \exp_args:NV \pr_incr_cat_count:n \l_pr_active_cat_tl
+        \tl_if_empty:NTF \l_pr_opt_id_tl
+          { \tl_set:Nx \l_pr_active_id_tl { auto-\int_use:N \c@pr@itemseq } }
+          { \tl_set_eq:NN \l_pr_active_id_tl \l_pr_opt_id_tl }
+        \prop_if_in:NVTF \g_pr_defined_id_prop \l_pr_active_id_tl
+          {
+            \PackageError{partnerreview}
+              {Duplicate~highlight~identifier:~\tl_use:N\l_pr_active_id_tl}
+              {Use~each~id~once;~use~ref=<id>~for~secondary~occurrences.}
+          }
+          {
+            \prop_gput:NVn \g_pr_defined_id_prop \l_pr_active_id_tl {1}
+            \prop_gput:NVV \g_pr_live_code_prop \l_pr_active_id_tl \l_pr_active_code_tl
+            \seq_gput_right:NV \g_pr_live_items_seq \l_pr_active_id_tl
+          }
+        \tl_if_blank:VTF \l_pr_opt_loc_tl
+          { \pr_compute_auto_loc:N \l_pr_active_loc_tl }
+          { \tl_set_eq:NN \l_pr_active_loc_tl \l_pr_opt_loc_tl }
+        \pr_compute_summary:N \l_pr_active_summary_tl
+      }
+      {
+        \bool_set_true:N \l_pr_active_isref_bool
+        \tl_set_eq:NN \l_pr_active_id_tl \l_pr_opt_ref_tl
+        \prop_get:NVNF \g_pr_item_code_prop \l_pr_active_id_tl \l_pr_active_code_tl
+          { \tl_set:Nn \l_pr_active_code_tl { ?? } }
+      }
+  }
+
+% Write hyperref anchor & .aux item record (protects arbitrary LaTeX in loc/summary)
+\cs_new_protected:Npn \pr_emit_item_aux_only:
+  {
+    \bool_if:NF \l_pr_active_isref_bool
+      {
+        \exp_args:NNnx \protected@write\@auxout{\let\prTheAbsPage\relax}{%
+          \string\pr@aux@item
+            {\tl_use:N\l_pr_active_id_tl}
+            {\tl_use:N\l_pr_active_code_tl}
+            {\tl_use:N\l_pr_active_cat_tl}
+            {\noexpand\prTheAbsPage}
+            {\noexpand\thepage}
+            {\exp_not:N\unexpanded{\exp_not:V\l_pr_active_loc_tl}}
+            {\exp_not:N\unexpanded{\exp_not:V\l_pr_active_summary_tl}}%
+        }%
+      }
+  }
+
+\cs_new_protected:Npn \pr_emit_item_anchor:
+  {
+    \bool_if:NTF \l_pr_active_isref_bool
+      { \pr_write_page_mark: }
+      {
+        \phantomsection
+        \label{pr:\tl_use:N\l_pr_active_id_tl}
+        \pr_write_page_mark:
+        \pr_emit_item_aux_only:
+      }
+  }
+
+% For floats, emit the hyperref destination at the top of the float, then defer
+% \pr@aux@item until \end{hlfloat} so auto-detected Fig./Table numbers include
+% the float's own \caption.
+\cs_new_protected:Npn \pr_emit_float_anchor:
+  {
+    \bool_if:NTF \l_pr_active_isref_bool
+      { \pr_write_page_mark: }
+      {
+        \phantomsection
+        \label{pr:\tl_use:N\l_pr_active_id_tl}
+        \pr_write_page_mark:
+      }
+  }
+
+\cs_new_protected:Npn \pr_register_item:n #1
+  {
+    \pr_register_item_meta:n {#1}
+    \pr_emit_item_anchor:
+  }
+
+% Wrap a badge pill in a clickable backlink (exact index row if indexed, else front page)
+\cs_new_protected:Npn \pr_wrap_backlink:nn #1#2
+  {
+    \prop_if_in:NnTF \g_pr_indexed_prop {#1}
+      { \hyperlink{pr:idx:#1}{#2} }
+      { \hyperref[pr:frontpage]{#2} }
+  }
+
+% Render a margin card from stored metadata tokens
+% Args: #1=id, #2=code-label, #3=cat, #4=note, #5=ask
+\cs_new_protected:Npn \pr_render_stored_card:nnnnn #1#2#3#4#5
+  {
+    \tl_set:Nx \l_tmpa_tl { \pr_cat_accent_col:n {#3} }
+    \tl_set:Nx \l_tmpb_tl { \pr_cat_block_col:n {#3} }
+    \tl_set:Nx \l_pr_tmp_disp_tl { \pr_cat_label:n {#3} }
+    \bool_if:nTF { \tl_if_blank_p:n {#4} && \tl_if_blank_p:n {#5} }
+      {
+        \prRenderBadgeOnly
+          { \pr_wrap_backlink:nn {#1} { \prCodePill{#2}{\l_tmpa_tl} } }
+          { \l_pr_tmp_disp_tl }
+          { \l_tmpa_tl }
+          { \l_tmpb_tl }
+      }
+      {
+        \prRenderMarginCard
+          { \pr_wrap_backlink:nn {#1} { \prCodePill{#2}{\l_tmpa_tl} } }
+          { \l_pr_tmp_disp_tl }
+          { \l_tmpa_tl }
+          {
+            \tl_if_blank:nF {#4} { \prCardNote{#4} }
+            \tl_if_blank:nF {#5} { \prCardAsk{\l_tmpa_tl}{#5} }
+          }
+      }
+  }
+
+% Render a continuation pill from stored metadata tokens
+% Args: #1=id, #2=code-label, #3=cat
+\cs_new_protected:Npn \pr_render_stored_cont:nnn #1#2#3
+  {
+    \tl_set:Nx \l_tmpa_tl { \pr_cat_accent_col:n {#3} }
+    \tl_set:Nx \l_tmpb_tl { \pr_cat_block_col:n {#3} }
+    \prRenderContBadge
+      { \pr_wrap_backlink:nn {#1} { \prCodePill{#2}{\l_tmpa_tl} } }
+      { \l_tmpa_tl }
+      { \l_tmpb_tl }
+  }
+
+% Store current highlight's rail card for deferred shipout/foreground rendering
+% Arg #1 = kind (inline|block|float|sideways)
+\cs_new_protected:Npn \pr_register_rail_card:n #1
+  {
+    \tl_clear:N \l_pr_active_cardseq_tl
+    \bool_if:NF \l_pr_opt_nomargin_bool
+      {
+        \stepcounter{pr@cardseq}
+        \tl_set:Nx \l_pr_active_cardseq_tl { \int_use:N \c@pr@cardseq }
+        \tl_set:Nx \l_tmpc_tl
+          {
+            \bool_if:NTF \l_pr_active_isref_bool
+              { see~\tl_use:N\l_pr_active_code_tl }
+              { \tl_use:N\l_pr_active_code_tl }
+          }
+        % Save exact card renderer & continuation renderer keyed by cardseq
+        \tl_gclear_new:c { g_pr_card_draw_\l_pr_active_cardseq_tl _tl }
+        \tl_gset:cx { g_pr_card_draw_\l_pr_active_cardseq_tl _tl }
+          {
+            \exp_not:N \pr_render_stored_card:nnnnn
+              { \tl_use:N \l_pr_active_id_tl }
+              { \tl_use:N \l_tmpc_tl }
+              { \tl_use:N \l_pr_active_cat_tl }
+              { \exp_not:V \l_pr_opt_note_tl }
+              { \exp_not:V \l_pr_opt_ask_tl }
+          }
+        \tl_gclear_new:c { g_pr_cont_draw_\l_pr_active_cardseq_tl _tl }
+        \tl_gset:cx { g_pr_cont_draw_\l_pr_active_cardseq_tl _tl }
+          {
+            \exp_not:N \pr_render_stored_cont:nnn
+              { \tl_use:N \l_pr_active_id_tl }
+              { \tl_use:N \l_tmpc_tl }
+              { \tl_use:N \l_pr_active_cat_tl }
+          }
+        \prop_gput:Nxx \g_pr_card_shift_prop
+          { \tl_use:N \l_pr_active_cardseq_tl }
+          { \dim_use:N \l_pr_opt_shift_dim }
+        % Record vertical position on page (skip savepos for sideways; pinned to top)
+        \str_if_eq:nnF {#1} {sideways}
+          { \zsaveposy{pr:pos:\tl_use:N\l_pr_active_cardseq_tl} }
+        % Record shipped physical page for this card in .aux
+        \exp_args:NNnx \protected@write\@auxout{\let\prTheAbsPage\relax}{%
+          \string\pr@aux@card{\tl_use:N\l_pr_active_cardseq_tl}{\noexpand\prTheAbsPage}{#1}%
+        }%
+      }
+  }
+
+% Record closing page of a multi-page hlblock
+\cs_new_protected:Npn \pr_register_block_end:n #1
+  {
+    \tl_if_blank:nF {#1}
+      {
+        \exp_args:NNnx \protected@write\@auxout{\let\prTheAbsPage\relax}{%
+          \string\pr@aux@cardend{#1}{\noexpand\prTheAbsPage}%
+        }%
+      }
+  }
+\cs_new_eq:NN \prRegisterBlockEnd \pr_register_block_end:n
+
+% Capture exact vertical y-coordinate of a continued hlblock fragment at shipout
+% (called inside tcolorbox `overlay middle` / `overlay last` at frame.north west)
+\cs_new_protected:Npn \pr_save_cont_pos:n #1
+  {
+    \tl_if_blank:nF {#1}
+      {
+        \stepcounter{pr@contseq}
+        \tl_set:Nx \l_tmpa_tl { \int_use:N \c@pr@contseq }
+        \zsaveposy{pr:cpos:\tl_use:N\l_tmpa_tl}
+        \exp_args:NNnx \protected@write\@auxout{\let\prTheAbsPage\relax}{%
+          \string\pr@aux@contpos{#1}{\noexpand\prTheAbsPage}{\tl_use:N\l_tmpa_tl}%
+        }%
+      }
+  }
+\cs_new_eq:NN \prSaveContPos \pr_save_cont_pos:n
+
+% --- 9.9 Shipout/Foreground 3-Pass Auto-Stacking Margin-Rail Renderer ---
+\seq_new:N  \l_pr_sort_cards_seq
+\prop_new:N \l_pr_y_prop
+\prop_new:N \l_pr_h_prop
+\prop_new:N \l_pr_meta_prop
+\int_new:N  \l_pr_card_cnt_int
+\dim_new:N  \l_pr_rail_cursor_dim
+\dim_new:N  \l_pr_rail_limit_dim
+\dim_new:N  \l_pr_desired_y_dim
+\dim_new:N  \l_pr_placed_y_dim
+\dim_new:N  \l_pr_card_h_dim
+
+\tl_new:N \l_pr_entry_mode_tl
+\tl_new:N \l_pr_entry_seq_tl
+\tl_new:N \l_pr_entry_kind_tl
+
+\cs_new_protected:Npn \pr_unpack_card_entry:w #1:#2:#3 \q_stop
+  {
+    \tl_set:Nn \l_pr_entry_mode_tl {#1}
+    \tl_set:Nn \l_pr_entry_seq_tl  {#2}
+    \tl_set:Nn \l_pr_entry_kind_tl {#3}
+  }
+
+\cs_new_protected:Npn \pr_compute_desired_y:nnn #1#2#3
+  {
+    % #1=mode (main|cont), #2=cardseq, #3=kind (inline|block|float|sideways|cont)
+    \str_if_eq:nnTF {#1} {cont}
+      {
+        % Align continuation badge directly with frame.north west of resumed block
+        \prop_get:NxNT \g_pr_aux_contpos_prop { #2:\the\value{pr@abspage} } \l_tmpb_tl
+          {
+            \int_set:Nn \l_tmpa_int { \zposy{pr:cpos:\tl_use:N\l_tmpb_tl} }
+            \int_compare:nNnTF {\l_tmpa_int} > {0}
+              { \dim_set:Nn \l_pr_desired_y_dim { \paperheight - \l_tmpa_int sp } }
+              { \dim_set_eq:NN \l_pr_desired_y_dim \g_pr_rev_top_dim }
+          }
+        \prop_if_in:NxF \g_pr_aux_contpos_prop { #2:\the\value{pr@abspage} }
+          { \dim_set_eq:NN \l_pr_desired_y_dim \g_pr_rev_top_dim }
+      }
+      {
+        \str_if_eq:nnTF {#3} {sideways}
+          { \dim_set_eq:NN \l_pr_desired_y_dim \g_pr_rev_top_dim }
+          {
+            \int_set:Nn \l_tmpa_int { \zposy{pr:pos:#2} }
+            \int_compare:nNnTF {\l_tmpa_int} > {0}
+              {
+                \dim_set:Nn \l_pr_desired_y_dim { \paperheight - \l_tmpa_int sp }
+                % Align top of card cleanly with top of line / box border
+                \str_case:nn {#3}
+                  {
+                    {inline} { \dim_sub:Nn \l_pr_desired_y_dim { 3.2mm } }
+                    {block}  { \dim_sub:Nn \l_pr_desired_y_dim { 5.2mm } }
+                    {float}  { \dim_sub:Nn \l_pr_desired_y_dim { 4.0mm } }
+                  }
+              }
+              { \dim_set_eq:NN \l_pr_desired_y_dim \g_pr_rev_top_dim }
+          }
+        \prop_get:NnNT \g_pr_card_shift_prop {#2} \l_tmpa_tl
+          { \dim_add:Nn \l_pr_desired_y_dim { \l_tmpa_tl } }
+      }
+    \dim_compare:nNnT {\l_pr_desired_y_dim} < {\g_pr_rail_min_y_dim}
+      { \dim_set_eq:NN \l_pr_desired_y_dim \g_pr_rail_min_y_dim }
+  }
+\cs_generate_variant:Nn \pr_compute_desired_y:nnn { VVV }
+
+\cs_new_protected:Npn \pr_box_card_by_meta:w #1:#2 \q_stop
+  {
+    \str_if_eq:nnTF {#1} {cont}
+      { \setbox\pr@tmpbox\hbox{\tl_use:c { g_pr_cont_draw_#2_tl }} }
+      { \setbox\pr@tmpbox\hbox{\tl_use:c { g_pr_card_draw_#2_tl }} }
+  }
+
+\cs_new_protected:Npn \pr_measure_sorted_card:w #1:#2:#3:#4 \q_stop
+  {
+    \int_incr:N \l_pr_card_cnt_int
+    \dim_set:Nn \l_pr_desired_y_dim { #1 sp }
+    \pr_box_card_by_meta:w #2:#3 \q_stop
+    \dim_set:Nn \l_pr_card_h_dim { \ht\pr@tmpbox + \dp\pr@tmpbox }
+    \dim_set:Nn \l_pr_placed_y_dim
+      { \dim_max:nn {\l_pr_desired_y_dim} {\l_pr_rail_cursor_dim} }
+    \prop_put:Nxx \l_pr_y_prop
+      { \int_use:N \l_pr_card_cnt_int }
+      { \int_eval:n { \dim_to_decimal_in_sp:n {\l_pr_placed_y_dim} } }
+    \prop_put:Nxx \l_pr_h_prop
+      { \int_use:N \l_pr_card_cnt_int }
+      { \int_eval:n { \dim_to_decimal_in_sp:n {\l_pr_card_h_dim} } }
+    \prop_put:Nxx \l_pr_meta_prop
+      { \int_use:N \l_pr_card_cnt_int }
+      { #2:#3 }
+    \dim_set:Nn \l_pr_rail_cursor_dim
+      { \l_pr_placed_y_dim + \l_pr_card_h_dim + \g_pr_rail_card_gap_dim }
+  }
+
+\cs_new_protected:Npn \pr_render_page_rail:
+  {
+    \ifpr@inbody
+      \tl_set:Nx \l_tmpa_tl { \the\value{pr@abspage} }
+      \seq_if_exist:cT { g_pr_page_cards_\l_tmpa_tl _seq }
+        {
+          \seq_clear:N \l_pr_sort_cards_seq
+          \seq_map_inline:cn { g_pr_page_cards_\l_tmpa_tl _seq }
+            {
+              \pr_unpack_card_entry:w ##1 \q_stop
+              \str_if_eq:VnTF \l_pr_entry_mode_tl {cont}
+                { \tl_set:Nx \l_tmpb_tl { g_pr_cont_draw_\l_pr_entry_seq_tl _tl } }
+                { \tl_set:Nx \l_tmpb_tl { g_pr_card_draw_\l_pr_entry_seq_tl _tl } }
+              \tl_if_exist:cT { \l_tmpb_tl }
+                {
+                  \pr_compute_desired_y:VVV
+                    \l_pr_entry_mode_tl
+                    \l_pr_entry_seq_tl
+                    \l_pr_entry_kind_tl
+                  \seq_put_right:Nx \l_pr_sort_cards_seq
+                    {
+                      \int_eval:n { \dim_to_decimal_in_sp:n {\l_pr_desired_y_dim} }
+                      :\l_pr_entry_mode_tl
+                      :\l_pr_entry_seq_tl
+                      :\l_pr_entry_kind_tl
+                    }
+                }
+            }
+          % Sort cards top-to-bottom by desired y_from_top (tie-break by cardseq)
+          \seq_sort:Nn \l_pr_sort_cards_seq
+            { \pr_sort_compare_cards:nn {##1} {##2} }
+          % Pass 1 (forward): measure cards and resolve top-down collisions
+          \prop_clear:N \l_pr_y_prop
+          \prop_clear:N \l_pr_h_prop
+          \prop_clear:N \l_pr_meta_prop
+          \int_zero:N \l_pr_card_cnt_int
+          \dim_set_eq:NN \l_pr_rail_cursor_dim \g_pr_rail_min_y_dim
+          \seq_map_inline:Nn \l_pr_sort_cards_seq
+            { \pr_measure_sorted_card:w ##1 \q_stop }
+          % Pass 2 (backward): pack bottom-of-page clusters upward so no card clips
+          \int_compare:nNnT {\l_pr_card_cnt_int} > {0}
+            {
+              \dim_set_eq:NN \l_pr_rail_limit_dim \g_pr_rail_max_y_dim
+              \int_step_inline:nnnn {\l_pr_card_cnt_int} {-1} {1}
+                {
+                  \prop_get:NxN \l_pr_y_prop {##1} \l_tmpa_tl
+                  \prop_get:NxN \l_pr_h_prop {##1} \l_tmpb_tl
+                  \dim_set:Nn \l_pr_placed_y_dim { \l_tmpa_tl sp }
+                  \dim_set:Nn \l_pr_card_h_dim   { \l_tmpb_tl sp }
+                  \dim_compare:nNnT { \l_pr_placed_y_dim + \l_pr_card_h_dim } > {\l_pr_rail_limit_dim}
+                    {
+                      \dim_set:Nn \l_pr_placed_y_dim
+                        { \dim_max:nn {\g_pr_rail_min_y_dim} { \l_pr_rail_limit_dim - \l_pr_card_h_dim } }
+                      \prop_put:Nxx \l_pr_y_prop
+                        {##1}
+                        { \int_eval:n { \dim_to_decimal_in_sp:n {\l_pr_placed_y_dim} } }
+                    }
+                  \dim_set:Nn \l_pr_rail_limit_dim
+                    { \l_pr_placed_y_dim - \g_pr_rail_card_gap_dim }
+                }
+              % Pass 3 (render): emit cards at parametric x with non-overlap safety clamp
+              \dim_set_eq:NN \l_pr_rail_cursor_dim \g_pr_rail_min_y_dim
+              \int_step_inline:nnn {1} {\l_pr_card_cnt_int}
+                {
+                  \prop_get:NxN \l_pr_y_prop    {##1} \l_tmpa_tl
+                  \prop_get:NxN \l_pr_h_prop    {##1} \l_tmpb_tl
+                  \prop_get:NxN \l_pr_meta_prop {##1} \l_tmpc_tl
+                  \dim_set:Nn \l_pr_placed_y_dim
+                    { \dim_max:nn { \l_tmpa_tl sp } {\l_pr_rail_cursor_dim} }
+                  \dim_set:Nn \l_pr_card_h_dim { \l_tmpb_tl sp }
+                  \exp_after:wN \pr_box_card_by_meta:w \l_tmpc_tl \q_stop
+                  \put(\dim_use:N\g_pr_rail_card_x_dim, -\dim_use:N\l_pr_placed_y_dim){%
+                    \raisebox{-\height}{\box\pr@tmpbox}%
+                  }%
+                  \dim_set:Nn \l_pr_rail_cursor_dim
+                    { \l_pr_placed_y_dim + \l_pr_card_h_dim + \g_pr_rail_card_gap_dim }
+                }
+            }
+        }
+    \fi
+  }
+
+\cs_new_protected:Npn \pr_sort_compare_cards:nn #1#2
+  {
+    \pr_split_sort_key:w #1 \q_stop \l_tmpa_int \l_tmpa_tl
+    \pr_split_sort_key:w #2 \q_stop \l_tmpb_int \l_tmpb_tl
+    \int_compare:nNnTF {\l_tmpa_int} > {\l_tmpb_int}
+      { \sort_return_swapped: }
+      {
+        \int_compare:nNnTF {\l_tmpa_int} < {\l_tmpb_int}
+          { \sort_return_same: }
+          {
+            \int_compare:nNnTF {\l_tmpa_tl} > {\l_tmpb_tl}
+              { \sort_return_swapped: }
+              { \sort_return_same: }
+          }
+      }
+  }
+\cs_new_protected:Npn \pr_split_sort_key:w #1:#2:#3:#4 \q_stop #5#6
+  {
+    \int_set:Nn #5 {#1}
+    \tl_set:Nn #6 {#3}
+  }
+
+\cs_new_eq:NN \prRenderPageRail \pr_render_page_rail:
+
+% --- 9.10 Shared Helpers for Block / Float / List-Item Environments ---
+\int_new:N \l_pr_float_pre_int
+\tl_new:N  \l_pr_float_captype_tl
+
+\cs_new_protected:Npn \pr_prepare_box_env:nnn #1#2#3
+  {
+    % #1=optional key-value args, #2=category, #3=default kind (block|float)
+    \pr_reset_opts:
+    \IfNoValueF{#1}{\keys_set:nn { pr / hl } {#1}}
+    \pr_register_item_meta:n {#2}
+    \edef\pr@envbg{\pr_cat_block_col:n{\l_pr_active_cat_tl}}%
+    \edef\pr@envac{\pr_cat_accent_col:n{\l_pr_active_cat_tl}}%
+    % Auto-detect sidewaystable / sidewaysfigure in addition to explicit `sideways`
+    \bool_if:nTF { \l_pr_opt_sideways_bool || \legacy_if_p:n { pr@insideways } }
+      { \edef\pr@envkind{sideways} }
+      { \edef\pr@envkind{#3} }
+    % Snapshot float counter before \caption runs inside hlfloat
+    \tl_clear:N \l_pr_float_captype_tl
+    \int_zero:N \l_pr_float_pre_int
+    \str_if_eq:nnT {#3} {float}
+      {
+        \cs_if_exist:NT \@captype
+          {
+            \tl_set:Nx \l_pr_float_captype_tl { \@captype }
+            \int_set:Nn \l_pr_float_pre_int { \value{\l_pr_float_captype_tl} }
+          }
+      }
+    % Pre-allocate cardseq before entering tcolorbox so overlay hooks capture it by value
+    \bool_if:NTF \l_pr_opt_nomargin_bool
+      { \tl_clear:N \l_pr_active_cardseq_tl }
+      {
+        \stepcounter{pr@cardseq}
+        \tl_set:Nx \l_pr_active_cardseq_tl { \int_use:N \c@pr@cardseq }
+      }
+    \edef\pr@envcardseq{\tl_use:N\l_pr_active_cardseq_tl}%
+  }
+\cs_new_eq:NN \prPrepareBoxEnv \pr_prepare_box_env:nnn
+
+% Variant of rail-card registration using pre-allocated \l_pr_active_cardseq_tl
+\cs_new_protected:Npn \pr_commit_prealloc_card:n #1
+  {
+    \bool_if:NF \l_pr_opt_nomargin_bool
+      {
+        \tl_set:Nx \l_tmpc_tl
+          {
+            \bool_if:NTF \l_pr_active_isref_bool
+              { see~\tl_use:N\l_pr_active_code_tl }
+              { \tl_use:N\l_pr_active_code_tl }
+          }
+        \tl_gclear_new:c { g_pr_card_draw_\l_pr_active_cardseq_tl _tl }
+        \tl_gset:cx { g_pr_card_draw_\l_pr_active_cardseq_tl _tl }
+          {
+            \exp_not:N \pr_render_stored_card:nnnnn
+              { \tl_use:N \l_pr_active_id_tl }
+              { \tl_use:N \l_tmpc_tl }
+              { \tl_use:N \l_pr_active_cat_tl }
+              { \exp_not:V \l_pr_opt_note_tl }
+              { \exp_not:V \l_pr_opt_ask_tl }
+          }
+        \tl_gclear_new:c { g_pr_cont_draw_\l_pr_active_cardseq_tl _tl }
+        \tl_gset:cx { g_pr_cont_draw_\l_pr_active_cardseq_tl _tl }
+          {
+            \exp_not:N \pr_render_stored_cont:nnn
+              { \tl_use:N \l_pr_active_id_tl }
+              { \tl_use:N \l_tmpc_tl }
+              { \tl_use:N \l_pr_active_cat_tl }
+          }
+        \prop_gput:Nxx \g_pr_card_shift_prop
+          { \tl_use:N \l_pr_active_cardseq_tl }
+          { \dim_use:N \l_pr_opt_shift_dim }
+        \str_if_eq:nnF {#1} {sideways}
+          { \zsaveposy{pr:pos:\tl_use:N\l_pr_active_cardseq_tl} }
+        \exp_args:NNnx \protected@write\@auxout{\let\prTheAbsPage\relax}{%
+          \string\pr@aux@card{\tl_use:N\l_pr_active_cardseq_tl}{\noexpand\prTheAbsPage}{#1}%
+        }%
+      }
+  }
+
+\cs_new_protected:Npn \pr_commit_block_card:
+  {
+    \pr_emit_item_anchor:
+    \exp_args:NV \pr_commit_prealloc_card:n \pr@envkind
+  }
+\cs_new_eq:NN \prCommitBlockCard \pr_commit_block_card:
+
+\cs_new_protected:Npn \pr_commit_float_card:
+  {
+    \pr_emit_float_anchor:
+    \exp_args:NV \pr_commit_prealloc_card:n \pr@envkind
+  }
+\cs_new_eq:NN \prCommitFloatCard \pr_commit_float_card:
+
+% Finalise hlfloat at \end{hlfloat}: refine auto-location with Fig./Table number
+\cs_new_protected:Npn \pr_finalise_float_aux:
+  {
+    \bool_if:NF \l_pr_active_isref_bool
+      {
+        \tl_if_blank:VT \l_pr_opt_loc_tl
+          {
+            \tl_if_empty:NF \l_pr_float_captype_tl
+              {
+                \int_compare:nNnT { \value{\l_pr_float_captype_tl} } > { \l_pr_float_pre_int }
+                  {
+                    \str_case:VnF \l_pr_float_captype_tl
+                      {
+                        {figure} { \tl_set:Nx \l_pr_active_loc_tl { Fig.\exp_not:N\nobreakspace\thefigure } }
+                        {table}  { \tl_set:Nx \l_pr_active_loc_tl { Table\exp_not:N\nobreakspace\thetable } }
+                      }
+                      {
+                        \tl_set:Nx \l_pr_active_loc_tl
+                          { \l_pr_float_captype_tl\exp_not:N\nobreakspace\use:c{the\l_pr_float_captype_tl} }
+                      }
+                  }
+              }
+          }
+        \pr_emit_item_aux_only:
+      }
+  }
+\cs_new_eq:NN \prFinaliseFloatAux \pr_finalise_float_aux:
+
+% --- 9.11 Inline Prose Highlight Commands ---
+\cs_new_protected:Npn \pr_inline_highlight:nnn #1#2#3
+  {
+    \leavevmode
+    \pr_reset_opts:
+    \IfNoValueF{#2}{\keys_set:nn { pr / hl } {#2}}
+    \pr_register_item:n {#1}
+    \pr_register_rail_card:n {inline}
+    \begingroup
+      \edef\pr@tmpcol{\pr_cat_inline_col:n{\l_pr_active_cat_tl}}%
+      \bool_if:NTF \l_pr_opt_box_bool
+        {
+          \prBoxHighlight{\pr@tmpcol}{#3}%
+        }
+        {
+          \ifpr@useluaul
+            \highLight[\pr@tmpcol]{#3}%
+          \else
+            \ifdefined\l@nohyphenation\language=\l@nohyphenation\fi
+            \expandafter\sethlcolor\expandafter{\pr@tmpcol}%
+            \hl{#3}%
+          \fi
+        }
+    \endgroup
+  }
+
+\NewDocumentCommand{\hlcheck}{o m}{\pr_inline_highlight:nnn{decision}{#1}{#2}}
+\NewDocumentCommand{\hlcontext}{o m}{\pr_inline_highlight:nnn{context}{#1}{#2}}
+\NewDocumentCommand{\hlboundary}{o m}{\pr_inline_highlight:nnn{context}{#1}{#2}}
+\NewDocumentCommand{\hlstatement}{o m}{\pr_inline_highlight:nnn{statement}{#1}{#2}}
+\NewDocumentCommand{\hlreview}{o m m}{\pr_inline_highlight:nnn{#2}{#1}{#3}}
+
+% Standalone margin note anchor without colouring text
+\NewDocumentCommand{\hlmark}{o m}{%
+  \leavevmode
+  \pr_reset_opts:
+  \IfNoValueF{#1}{\keys_set:nn { pr / hl } {#1}}
+  \pr_register_item:n {#2}
+  \pr_register_rail_card:n {inline}
+}
+
+% --- 9.12 Cover-Letter Cross-References & Navigation Index Commands ---
+\NewDocumentCommand{\reviewref}{O{highlighted~item} m}{%
+  \prop_get:NnNF \g_pr_item_code_prop {#2} \l_tmpa_tl { \tl_set:Nn \l_tmpa_tl {??} }%
+  \prop_get:NnNF \g_pr_item_disp_prop {#2} \l_tmpb_tl { \tl_set:Nn \l_tmpb_tl {?} }%
+  \hyperref[pr:#2]{#1~(\texttt{\tl_use:N\l_tmpa_tl},~p.~\tl_use:N\l_tmpb_tl)}%
+}
+
+% Render one row inside an index table (does not run any active loop across `&`)
+\cs_new_protected:Npn \pr_emit_index_row_only:nnn #1#2#3
+  {
+    \prop_get:NnNF \g_pr_item_code_prop {#1} \l_tmpa_tl { \tl_set:Nn \l_tmpa_tl {--} }%
+    \tl_gset_eq:NN \g_pr_row_code_tl \l_tmpa_tl
+    \prop_get:NnNF \g_pr_item_cat_prop  {#1} \l_tmpa_tl { \tl_set:Nn \l_tmpa_tl {decision} }%
+    \tl_gset_eq:NN \g_pr_row_cat_tl \l_tmpa_tl
+    \prop_get:NnNF \g_pr_item_disp_prop {#1} \l_tmpa_tl { \tl_set:Nn \l_tmpa_tl {?} }%
+    \tl_gset_eq:NN \g_pr_row_disp_tl \l_tmpa_tl
+    \hypertarget{pr:idx:#1}{}%
+    \hyperref[pr:#1]{\prCodePill{\tl_use:N\g_pr_row_code_tl}{\pr_cat_accent_col:n{\g_pr_row_cat_tl}}} &
+    {\sffamily\scriptsize\bfseries\color{\pr_cat_accent_col:n{\g_pr_row_cat_tl}}\pr_cat_label:n{\g_pr_row_cat_tl}} &
+    #3 &
+    \hyperref[pr:#1]{#2~(p.~\tl_use:N\g_pr_row_disp_tl)} \\
+  }
+
+\NewDocumentCommand{\reviewindexrow}{m m m}{%
+  \seq_if_in:NnF \g_pr_manual_idx_seq {#1}
+    {
+      \seq_gput_right:Nn \g_pr_manual_idx_seq {#1}%
+      \protected@write\@auxout{}{\string\pr@aux@indexed{#1}}%
+    }%
+  \pr_emit_index_row_only:nnn {#1} {#2} {#3}%
+}
+
+% Pre-build the flat token list of all auto-index rows BEFORE entering xltabular
+% (avoids active expl3 loops across `&` cell boundaries and duplicate .aux writes)
+\tl_new:N \g_pr_auto_rows_tl
+
+\cs_new_protected:Npn \pr_build_auto_rows:
+  {
+    \bool_gset_true:N \g_pr_used_auto_index_bool
+    \tl_gclear:N \g_pr_auto_rows_tl
+    \seq_if_empty:NTF \g_pr_aux_items_seq
+      {
+        \tl_gset:Nn \g_pr_auto_rows_tl
+          {
+            \multicolumn{4}{@{}l@{}}{\emph{\color{PrMutedText}Index~entries~will~populate~automatically~on~the~next~LaTeX~pass\ldots}} \\
+          }
+      }
+      {
+        \seq_map_inline:Nn \g_pr_aux_items_seq
+          {
+            \protected@write\@auxout{}{\string\pr@aux@indexed{##1}}%
+            \prop_get:NnNF \g_pr_item_loc_prop     {##1} \l_tmpa_tl { \tl_set:Nn \l_tmpa_tl {Body} }
+            \prop_get:NnNF \g_pr_item_summary_prop {##1} \l_tmpb_tl { \tl_set:Nn \l_tmpb_tl {Highlighted~passage} }
+            \tl_gput_right:Nx \g_pr_auto_rows_tl
+              {
+                \exp_not:N \pr_emit_index_row_only:nnn
+                  {##1}
+                  { \exp_not:V \l_tmpa_tl }
+                  { \exp_not:V \l_tmpb_tl }
+              }
+          }
+      }
+  }
+\cs_new_eq:NN \prBuildAutoRows \pr_build_auto_rows:
+\cs_new:Npn   \prUseAutoRows   { \tl_use:N \g_pr_auto_rows_tl }
+
+% --- 9.13 Front-Matter Wrapper, Manuscript Body Transition & Shipout Accounting ---
+\NewDocumentCommand{\StartManuscriptBody}{}{%
+  \restoregeometry
+  \ifpr@wastwocol
+    \twocolumn
+  \fi
+  \pagenumbering{arabic}%
+  \pr@inbodytrue
+  \int_gset:Nn \g_pr_ms_start_abs_int { \value{pr@abspage} }%
+  \setcounter{section}{0}%
+  \setcounter{subsection}{0}%
+  \setcounter{subsubsection}{0}%
+  \setcounter{figure}{0}%
+  \setcounter{table}{0}%
+  \setcounter{equation}{0}%
+  \setcounter{footnote}{0}%
+  % Preserve the top navigation bar even when the manuscript title page calls \thispagestyle{empty}
+  \let\ps@empty\ps@reviewtitle
+  \pagestyle{reviewbody}%
+}
+
+\AddToHook{shipout/before}{%
+  \int_gset:Nn \g_pr_last_shipped_abs_int { \value{pr@abspage} }%
+  \iow_now:cx { @auxout }
+    {
+      \token_to_str:N \pr@aux@pagedisp
+        { \the\value{pr@abspage} }
+        { \thepage }
+    }%
+}
+
+\AddToHook{shipout/after}{%
+  \stepcounter{pr@abspage}%
+}
+
+\cs_new_protected:Npn \pr_enddocument_finalize:
+  {
+    \int_set:Nn \l_tmpa_int
+      { \int_max:nn {0} { \g_pr_last_shipped_abs_int - \g_pr_ms_start_abs_int + 1 } }%
+    \iow_now:cx { @auxout }
+      {
+        \token_to_str:N \pr@aux@totals
+          { \int_use:N \l_tmpa_int }
+          { \int_use:N \g_pr_live_total_int }
+      }%
+    \seq_map_inline:Nn \g_pr_cat_order_seq
+      {
+        \prop_get:NnNF \g_pr_cat_live_cnt_prop {##1} \l_tmpa_tl { \tl_set:Nn \l_tmpa_tl {0} }
+        \iow_now:cx { @auxout }
+          {
+            \token_to_str:N \pr@aux@catcnt {##1} { \tl_use:N \l_tmpa_tl }
+          }%
+      }%
+    % Sync diagnostics when using manual \reviewindexrow entries
+    \seq_if_empty:NF \g_pr_manual_idx_seq
+      {
+        \seq_map_inline:Nn \g_pr_manual_idx_seq
+          {
+            \prop_if_in:NnF \g_pr_defined_id_prop {##1}
+              {
+                \PackageWarningNoLine{partnerreview}
+                  {Manual~index~row~references~unknown~highlight~id~'##1'}
+              }
+          }
+        \bool_if:NF \g_pr_used_auto_index_bool
+          {
+            \seq_map_inline:Nn \g_pr_live_items_seq
+              {
+                \seq_if_in:NnF \g_pr_manual_idx_seq {##1}
+                  {
+                    \prop_get:NnNF \g_pr_live_code_prop {##1} \l_tmpa_tl { \tl_set:Nn \l_tmpa_tl {??} }
+                    \PackageWarningNoLine{partnerreview}
+                      {Primary~highlight~'##1'~(\tl_use:N\l_tmpa_tl)~is~missing~from~the~manual~navigation~index}
+                  }
+              }
+          }
+      }
+  }
+
+\AddToHook{enddocument/afterlastpage}{%
+  \pr_enddocument_finalize:
+}
+
+% --- 9.14 Parametric Front-Matter Geometry & Rail Background Helpers ---
+\cs_new_protected:Npn \pr_enter_front_geometry:
+  {
+    \exp_args:Nx \newgeometry
+      {
+        left=15mm,
+        right=15mm,
+        top=\dim_use:N \g_pr_rev_top_dim,
+        bottom=\dim_use:N \g_pr_front_bottom_dim,
+        headheight=\dim_use:N \g_pr_headheight_dim,
+        headsep=\dim_use:N \g_pr_headsep_dim,
+        footskip=\dim_use:N \g_pr_rev_footskip_dim
+      }
+  }
+\cs_new_eq:NN \prEnterFrontGeometry \pr_enter_front_geometry:
+
+\cs_new_protected:Npn \pr_draw_rail_background:
+  {
+    \begin{tikzpicture}[remember~picture, overlay]
+      \fill[PrRailBg]
+        ([xshift=\dim_use:N\g_pr_rail_bg_left_dim, yshift=-\dim_use:N\g_pr_rail_bg_top_dim]current~page.north~west)
+        rectangle
+        ([xshift=\dim_use:N\g_pr_rail_bg_right_dim, yshift=\dim_use:N\g_pr_rail_bg_bottom_dim]current~page.south~west);
+      \draw[PrRailRule, line~width=0.45pt]
+        ([xshift=\dim_use:N\g_pr_rail_bg_left_dim, yshift=-\dim_use:N\g_pr_rail_bg_top_dim]current~page.north~west)
+        --
+        ([xshift=\dim_use:N\g_pr_rail_bg_left_dim, yshift=\dim_use:N\g_pr_rail_bg_bottom_dim]current~page.south~west);
+    \end{tikzpicture}
+  }
+\cs_new_eq:NN \prDrawRailBackground \pr_draw_rail_background:
+
+% --- 9.15 Dynamic Category Legend & Executive Stat Strip Renderers ---
+\cs_new_protected:Npn \pr_render_highlight_legend:
+  {
+    \begin{itemize}[leftmargin=0pt, labelwidth=0pt, labelsep=0pt, topsep=1.5pt, itemsep=3pt, parsep=0pt, label={}]
+      \seq_map_inline:Nn \g_pr_cat_order_seq
+        {
+          \tl_set:Nx \l_tmpa_tl { \pr_cat_inline_col:n {##1} }
+          \tl_set:Nx \l_tmpb_tl { \pr_cat_accent_col:n {##1} }
+          \tl_set:Nx \l_tmpc_tl { \pr_cat_label:n {##1} }
+          \prop_get:NnNF \g_pr_cat_legend_prop {##1} \l_pr_tmp_disp_tl { \tl_clear:N \l_pr_tmp_disp_tl }
+          \item \raggedright
+            \colorbox{\l_tmpa_tl}{\textbf{\color{\l_tmpb_tl}\sffamily\scriptsize\l_tmpc_tl}}%
+            \hspace{5pt}\tl_use:N \l_pr_tmp_disp_tl
+        }
+    \end{itemize}
+  }
+\cs_new_eq:NN \ReviewHighlightLegend \pr_render_highlight_legend:
+
+% Render executive summary strip dynamically (2 overview cards + 1 per category)
+\tl_new:N \l_pr_strip_body_tl
+\cs_new_protected:Npn \pr_render_summary_strip:
+  {
+    \int_set:Nn \l_tmpa_int { 2 + \seq_count:N \g_pr_cat_order_seq }
+    \tl_set:Nn \l_pr_strip_body_tl
+      {
+        \ReviewStatCard{\ReviewHighlightedPages{}~/~\ReviewManuscriptPages}{Highlighted~/~total~pages}{PrPrimary} &
+        \ReviewStatCard{\ReviewTotalItems}{Total~indexed~highlights}{PrAccentLink}
+      }
+    \seq_map_inline:Nn \g_pr_cat_order_seq
+      {
+        \tl_set:Nx \l_tmpa_tl { \pr_cat_accent_col:n {##1} }
+        \prop_get:NnNF \g_pr_cat_stat_prop {##1} \l_tmpb_tl { \tl_set:Nn \l_tmpb_tl {##1} }
+        \tl_put_right:Nx \l_pr_strip_body_tl
+          {
+            & \exp_not:N \ReviewStatCard
+                { \exp_not:N \ReviewCategoryCount{##1} }
+                { \exp_not:V \l_tmpb_tl }
+                { \l_tmpa_tl }
+          }
+      }
+    \noindent
+    \exp_args:Nx \use:n
+      {
+        \exp_not:N \begin{tabularx}{\exp_not:N \linewidth}{@{}*{\int_use:N\l_tmpa_int}{>{\exp_not:N\centering\exp_not:N\arraybackslash}X}@{}}
+          \exp_not:V \l_pr_strip_body_tl \exp_not:N \\
+        \exp_not:N \end{tabularx}
+      }
+  }
+\cs_new_eq:NN \ReviewSummaryStrip \pr_render_summary_strip:
+
+\ExplSyntaxOff
+
+% ==============================================================================
+% 10. BLOCK, FLOAT, AND LIST-ITEM HIGHLIGHT ENVIRONMENTS
+% ==============================================================================
+
+% Breakable area highlight block for multi-sentence passages, lists, or equations.
+% Captures continuation fragment coordinates via overlay middle/last so
+% `(continued)` pills align directly with the resumed block even below top floats.
+% Usage: \begin{hlblock}[id=..., note=..., ask=..., summary=..., loc=...]{decision|context|statement}
+\NewDocumentEnvironment{hlblock}{o m}{%
+  \prPrepareBoxEnv{#1}{#2}{block}%
+  \edef\pr@starttcb{%
+    \noexpand\begin{tcolorbox}[%
+      enhanced,
+      breakable,
+      colback=\pr@envbg,
+      colframe=\pr@envac!45,
+      borderline west={2pt}{0pt}{\pr@envac},
+      boxrule=0.45pt,
+      arc=1mm,
+      left=3mm,right=3mm,top=2mm,bottom=2mm,
+      before skip=0.55\baselineskip,
+      after skip=0.55\baselineskip,
+      fontupper=\noexpand\normalfont,
+      parbox=false,
+      pad at break*=2mm,
+      extras first={%
+        bottomrule=0pt,
+        borderline south={0.5pt}{0pt}{\pr@envac!60,dashed}
+      },
+      extras middle={%
+        toprule=0pt,bottomrule=0pt,
+        borderline north={0.5pt}{0pt}{\pr@envac!60,dashed},
+        borderline south={0.5pt}{0pt}{\pr@envac!60,dashed},
+        finish={%
+          \noexpand\node[inner sep=0pt,outer sep=0pt,anchor=north west] at (frame.north west) {%
+            \noexpand\prSaveContPos{\pr@envcardseq}%
+          };%
+        }
+      },
+      extras last={%
+        toprule=0pt,
+        borderline north={0.5pt}{0pt}{\pr@envac!60,dashed},
+        finish={%
+          \noexpand\node[inner sep=0pt,outer sep=0pt,anchor=north west] at (frame.north west) {%
+            \noexpand\prSaveContPos{\pr@envcardseq}%
+          };%
+        }
+      }
+    ]%
+  }%
+  \pr@starttcb
+  \leavevmode\prCommitBlockCard\prWritePageMark\ignorespaces
+}{%
+  \prRegisterBlockEnd{\pr@envcardseq}%
+  \prWritePageMark
+  \end{tcolorbox}%
+}
+
+% Unbreakable tint wrapper for use INSIDE figure, table, or sidewaystable floats.
+% Automatically detects sidewaystable/sidewaysfigure (and also accepts `sideways`).
+% Usage: \begin{hlfloat}[id=..., note=..., ask=..., loc=...]{decision|context|statement}
+\NewDocumentEnvironment{hlfloat}{o m}{%
+  \prPrepareBoxEnv{#1}{#2}{float}%
+  \begin{tcolorbox}[
+    enhanced,
+    unbreakable,
+    colback=\pr@envbg,
+    colframe=\pr@envac!50,
+    borderline west={2pt}{0pt}{\pr@envac},
+    boxrule=0.45pt,
+    arc=1mm,
+    left=2.5pt,right=2.5pt,top=2.5pt,bottom=2.5pt,
+    boxsep=1pt,
+    before skip=0pt,after skip=0pt,
+    fontupper={}
+  ]%
+  \prCommitFloatCard\prWritePageMark\ignorespaces
+}{%
+  \prFinaliseFloatAux
+  \end{tcolorbox}%
+}
+
+% Highlighted enumerated/itemised list item (keeps automatic item number inside box)
+% Usage: \hlitem[id=..., note=..., ask=...]{decision|context|statement}{Item text}
+\NewDocumentCommand{\hlitem}{o m +m}{%
+  \item[]%
+  \ifx\@listctr\@empty\else\refstepcounter{\@listctr}\fi
+  \protected@edef\pr@itemlabel{\@itemlabel}%
+  \edef\pr@itemsep{\the\labelsep}%
+  \prPrepareBoxEnv{#1}{#2}{block}%
+  \edef\pr@startitemtcb{%
+    \noexpand\begin{tcolorbox}[%
+      enhanced,
+      breakable,
+      colback=\pr@envbg,
+      colframe=\pr@envac!45,
+      borderline west={2pt}{0pt}{\pr@envac},
+      boxrule=0.45pt,
+      arc=1mm,
+      width=\noexpand\dimexpr\noexpand\linewidth+\noexpand\leftmargin\noexpand\relax,
+      enlarge left by=-\noexpand\leftmargin,
+      left=\noexpand\dimexpr\noexpand\leftmargin+3mm\noexpand\relax,
+      right=3mm,top=1.8mm,bottom=1.8mm,
+      before skip=0pt,after skip=0pt,
+      parbox=false,
+      extras middle={%
+        finish={%
+          \noexpand\node[inner sep=0pt,outer sep=0pt,anchor=north west] at (frame.north west) {%
+            \noexpand\prSaveContPos{\pr@envcardseq}%
+          };%
+        }
+      },
+      extras last={%
+        finish={%
+          \noexpand\node[inner sep=0pt,outer sep=0pt,anchor=north west] at (frame.north west) {%
+            \noexpand\prSaveContPos{\pr@envcardseq}%
+          };%
+        }
+      }
+    ]%
+  }%
+  \pr@startitemtcb
+    \leavevmode\prCommitBlockCard\prWritePageMark
+    \noindent\llap{\normalfont\pr@itemlabel\hspace{\pr@itemsep}}%
+    \ignorespaces#3\unskip%
+    \prRegisterBlockEnd{\pr@envcardseq}%
+  \end{tcolorbox}%
+}
+
+% ==============================================================================
+% 11. PAGE BACKGROUNDS & FOREGROUND MARGIN-RAIL HOOKS
+% ==============================================================================
+\AddToHook{shipout/background}{%
+  % Universal physical-page jump destination at top-left of every page
+  \put(0,0){\hypertarget{pr:abs:\the\value{pr@abspage}}{}}%
+  % Subtle tinted comment rail and hairline divider on manuscript pages only
+  \ifpr@inbody
+    \prDrawRailBackground
+  \fi
+}
+
+\AddToHook{shipout/foreground}{%
+  \prRenderPageRail
+}
+
+% ==============================================================================
+% 12. RUNNING HEADERS AND FOOTERS (fancyhdr)
+% ==============================================================================
+% Front-guide pages (full widened paper width minus symmetric 15 mm margins)
+\fancypagestyle{reviewfront}{%
+  \fancyhf{}%
+  \fancyheadoffset[R]{0pt}%
+  \fancyfootoffset[R]{0pt}%
+  \fancyhead[L]{\footnotesize\sffamily\color{PrPrimary}\textbf{\ReviewStatusLabel}}%
+  \fancyhead[R]{\ReviewFirstHighlightButton}%
+  \fancyfoot[L]{\footnotesize\sffamily\color{PrMutedText}\ReviewVersion\quad$\vert$\quad\ReviewDate}%
+  \fancyfoot[R]{\footnotesize\sffamily\color{PrMutedText}Review Guide Page \thepage}%
+  \renewcommand{\headrulewidth}{0.45pt}%
+  \renewcommand{\headrule}{\hbox to\headwidth{\color{PrPrimary!35}\leaders\hrule height \headrulewidth\hfill}}%
+  \renewcommand{\footrulewidth}{0pt}%
+}
+
+% Manuscript body pages (header spans text block + comment rail;
+% footer centres the original manuscript page number under \textwidth)
+\fancypagestyle{reviewbody}{%
+  \fancyhf{}%
+  \fancyheadoffset[R]{\dimexpr\marginparsep+\marginparwidth\relax}%
+  \fancyfootoffset[R]{0pt}%
+  \fancyhead[L]{\footnotesize\sffamily\color{PrPrimary}\textbf{\ReviewStatusLabel}}%
+  \fancyhead[R]{\prRenderNavBar}%
+  \fancyfoot[C]{\small\thepage}%
+  \renewcommand{\headrulewidth}{0.45pt}%
+  \renewcommand{\headrule}{\hbox to\headwidth{\color{PrPrimary!35}\leaders\hrule height \headrulewidth\hfill}}%
+  \renewcommand{\footrulewidth}{0pt}%
+}
+
+% Title-page style (replaces \thispagestyle{empty} inside pasted manuscripts):
+% keeps the top navigation bar while leaving the footer blank like the clean draft.
+\fancypagestyle{reviewtitle}{%
+  \fancyhf{}%
+  \fancyheadoffset[R]{\dimexpr\marginparsep+\marginparwidth\relax}%
+  \fancyfootoffset[R]{0pt}%
+  \fancyhead[L]{\footnotesize\sffamily\color{PrPrimary}\textbf{\ReviewStatusLabel}}%
+  \fancyhead[R]{\prRenderNavBar}%
+  \renewcommand{\headrulewidth}{0.45pt}%
+  \renewcommand{\headrule}{\hbox to\headwidth{\color{PrPrimary!35}\leaders\hrule height \headrulewidth\hfill}}%
+  \renewcommand{\footrulewidth}{0pt}%
+}
+
+% ==============================================================================
+% 13. FRONT-MATTER WRAPPER & MODULAR UI COMPONENTS
+% ==============================================================================
+% Encapsulates full-width G-numbered front pages with isolated hyperref anchors.
+% Automatically switches two-column manuscripts to one-column for the front
+% guide and index, then restores two-column mode inside \StartManuscriptBody.
+\NewDocumentEnvironment{ReviewFrontMatter}{}{%
+  \if@twocolumn
+    \global\pr@wastwocoltrue
+  \else
+    \global\pr@wastwocolfalse
+  \fi
+  \prEnterFrontGeometry
+  \ifpr@wastwocol
+    \onecolumn
+  \fi
+  \begingroup
+    \pagestyle{reviewfront}%
+    \pagenumbering{arabic}%
+    \renewcommand{\thepage}{G\arabic{page}}%
+    \renewcommand{\theHfigure}{front.\arabic{figure}}%
+    \renewcommand{\theHtable}{front.\arabic{table}}%
+    \renewcommand{\theHequation}{front.\arabic{equation}}%
+    \renewcommand{\theHfootnote}{front.\arabic{Hfootnote}}%
+    \setlength{\parindent}{0pt}%
+    \setlength{\parskip}{0.45\baselineskip}%
+    \phantomsection
+    \label{pr:frontpage}%
+    \pdfbookmark[0]{Review guide and highlights index}{pr-frontpage}%
+}{%
+    \par
+    \clearpage
+  \endgroup
+}
+
+% Convenience one-liner for loading an external front-page.tex cleanly
+\NewDocumentCommand{\IncludeReviewFrontMatter}{m}{%
+  \begin{ReviewFrontMatter}%
+    \input{#1}%
+  \end{ReviewFrontMatter}%
+}
+
+% Modular front-page title banner
+\NewDocumentCommand{\ReviewFrontBanner}{}{%
+  \noindent{\Large\bfseries\sffamily\color{PrPrimary}\ReviewTitle\par}%
+  \vspace{0.25\baselineskip}%
+  {\color{PrPrimary}\hrule height 1.1pt}%
+  \vspace{0.55\baselineskip}%
+}
+
+% Modular 4-column metadata header grid
+\NewDocumentCommand{\ReviewMetadataGrid}{}{%
+  \noindent
+  \begin{tabularx}{\linewidth}{@{}l X l l@{}}
+    \textbf{Manuscript:} & \multicolumn{3}{@{}p{\dimexpr\linewidth-2.7cm\relax}@{}}{\ReviewManuscriptTitle} \\[2pt]
+    \textbf{Authors:}    & \ReviewAuthors       & \textbf{Prepared for:} & \ReviewRecipient \\
+    \textbf{Contact:}    & \ReviewCorresponding & \textbf{Target venue:} & \ReviewTargetVenue \\
+    \textbf{Version:}    & \ReviewVersion       & \textbf{Date:}         & \ReviewDate \\
+  \end{tabularx}%
+}
+
+% Front-page callout box (supports optional accent colour and extra tcolorbox options)
+\NewTColorBox{reviewcallout}{m O{PrPrimary} O{}}{
+  enhanced,
+  breakable,
+  colback=PrBoxBg,
+  colframe=#2!35!white,
+  colbacktitle=#2!8!white,
+  coltitle=#2,
+  boxrule=0.5pt,
+  borderline west={2.2pt}{0pt}{#2},
+  arc=1.5mm,
+  left=4mm,right=4mm,top=2.8mm,bottom=2.8mm,
+  toptitle=2mm,bottomtitle=2mm,
+  fonttitle=\bfseries\sffamily\small,
+  fontupper=\small,
+  title={#1},
+  #3
+}
+
+% Compact metric card for the executive summary strip (auto-matched heights)
+\NewDocumentCommand{\ReviewStatCard}{m m m}{%
+  \begin{tcolorbox}[
+    enhanced,
+    equal height group=prstatcards,
+    colback=white,
+    colframe=#3!40,
+    borderline north={2pt}{0pt}{#3},
+    boxrule=0.45pt,
+    arc=1.2mm,
+    left=2.5mm,right=2.5mm,top=2mm,bottom=2mm,
+    before skip=0pt,after skip=0pt,
+    valign=center
+  ]
+    \centering\sffamily
+    {\Large\bfseries\color{#3}#1\par}
+    \vspace{1.5pt}
+    {\scriptsize\color{PrMutedText}#2\par}
+  \end{tcolorbox}%
+}
+\newcommand{\reviewstatcard}{\ReviewStatCard}
+
+% Auto-generated multi-page clickable navigation index table (Page G2+)
+% Optional argument customises the third-column heading.
+\NewDocumentCommand{\PrintReviewIndex}{O{Summary and check requested}}{%
+  \phantomsection
+  \label{pr:index}%
+  \pdfbookmark[1]{Navigation index of highlighted items}{pr-index}%
+  \noindent{\large\bfseries\sffamily\color{PrPrimary}Navigation index of highlighted items\par}%
+  \vspace{0.15\baselineskip}%
+  {\color{PrPrimary!40}\hrule height 0.7pt}%
+  \vspace{0.3\baselineskip}%
+  \noindent{\footnotesize Click any badge or location link to jump straight to that passage; click the matching badge in the margin to return here.\par}%
+  \vspace{0.3\baselineskip}%
+  \prBuildAutoRows
+  \begingroup
+    \small
+    \renewcommand{\arraystretch}{1.24}%
+    \begin{xltabular}{\linewidth}{@{}l l >{\RaggedRight\arraybackslash}X r@{}}
+      \toprule
+      \textbf{ID} & \textbf{Category} & \textbf{#1} & \textbf{Location} \\
+      \midrule
+      \endfirsthead
+      \toprule
+      \textbf{ID} & \textbf{Category} & \textbf{#1 (continued)} & \textbf{Location} \\
+      \midrule
+      \endhead
+      \midrule
+      \multicolumn{4}{r@{}}{\scriptsize\sffamily\color{PrMutedText}Continued on next page\ldots} \\
+      \endfoot
+      \bottomrule
+      \endlastfoot
+      \prUseAutoRows
+    \end{xltabular}\par
+  \endgroup
+}
+
+% Manual override environment for hand-curated index rows (\reviewindexrow{id}{loc}{summary})
+\NewDocumentEnvironment{reviewindextable}{O{Summary and check requested} +b}{%
+  \phantomsection
+  \label{pr:index}%
+  \pdfbookmark[1]{Navigation index of highlighted items}{pr-index}%
+  \noindent{\large\bfseries\sffamily\color{PrPrimary}Navigation index of highlighted items\par}%
+  \vspace{0.15\baselineskip}%
+  {\color{PrPrimary!40}\hrule height 0.7pt}%
+  \vspace{0.3\baselineskip}%
+  \noindent{\footnotesize Click any badge or location link to jump straight to that passage; click the matching badge in the margin to return here.\par}%
+  \vspace{0.3\baselineskip}%
+  \begingroup
+    \small
+    \renewcommand{\arraystretch}{1.24}%
+    \begin{xltabular}{\linewidth}{@{}l l >{\RaggedRight\arraybackslash}X r@{}}
+      \toprule
+      \textbf{ID} & \textbf{Category} & \textbf{#1} & \textbf{Location} \\
+      \midrule
+      \endfirsthead
+      \toprule
+      \textbf{ID} & \textbf{Category} & \textbf{#1 (continued)} & \textbf{Location} \\
+      \midrule
+      \endhead
+      \midrule
+      \multicolumn{4}{r@{}}{\scriptsize\sffamily\color{PrMutedText}Continued on next page\ldots} \\
+      \endfoot
+      \bottomrule
+      \endlastfoot
+      #2
+    \end{xltabular}\par
+  \endgroup
+}{}
+
+\endinput
