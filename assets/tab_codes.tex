@@ -1,0 +1,35 @@
+% ==============================================================================
+% assets/tab_codes.tex - Generic Placeholder Verbatim-Code Table (Portrait)
+% ==============================================================================
+% Demonstrates reviewing a portrait table containing example internal codes or
+% terminology inside `hlfloat`. (Note: if your own manuscript uses a rotated
+% `sidewaystable`, `partnerreview.sty` detects it automatically and keeps its
+% margin card upright in the portrait right-hand rail.)
+\begin{table}[!htbp]
+  \begin{hlfloat}[
+    id=demo-codes-table,
+    summary={Placeholder table with example internal codes (\texttt{CODE-101}, \texttt{CODE-204}, \texttt{MOD-A3}); confirm wording.},
+    note={Example portrait table containing placeholder technical codes (\texttt{CODE-101}, \texttt{CODE-204}, \texttt{MOD-A3}, \texttt{TAG-09}) of the kind partners often check before publication.},
+    ask={Confirm whether these placeholder codes may appear verbatim, or flag any items to replace with generic descriptions.}
+  ]{decision}
+    \centering
+    \small
+    \caption{Placeholder table illustrating partner sign-off on verbatim technical labels and sample cohort metrics.}
+    \label{tab:demo_codes}
+    \begin{tabularx}{\linewidth}{@{}l l >{\RaggedRight\arraybackslash}X r r@{}}
+      \toprule
+      \textbf{Item} & \textbf{Generic group} & \textbf{Example description and verbatim label} & \textbf{Cohort} & \textbf{Index} \\
+      \midrule
+      \texttt{EX-1} & Group Alpha & Routine surface inspection (\texttt{TAG-09} scheduled check) & 100 & 1.25 \\
+      \texttt{EX-2} & Group Beta  & Power-input reset logged under fault code \texttt{CODE-101} & 80 & 0.84 \\
+      \texttt{EX-3} & Group Gamma & Interface board replacement involving module \texttt{MOD-A3} & 100 & 0.62 \\
+      \texttt{EX-4} & Group Delta & Calibration alert triggered by warning code \texttt{CODE-204} & 60 & 0.41 \\
+      \bottomrule
+    \end{tabularx}
+    \vspace{2pt}
+    \begin{minipage}{\linewidth}
+      \footnotesize
+      \textit{Note:} All group names, verbatim labels (\texttt{TAG-09}, \texttt{CODE-101}, \texttt{MOD-A3}, \texttt{CODE-204}), and metrics are synthetic placeholders.
+    \end{minipage}
+  \end{hlfloat}
+\end{table}

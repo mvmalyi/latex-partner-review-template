@@ -1,7 +1,7 @@
 % ==============================================================================
-% assets/fig_workflow.tex - Synthetic TikZ Workflow Diagram (Placeholder Asset)
+% assets/fig_workflow.tex - Generic Placeholder TikZ Diagram
 % ==============================================================================
-% Demonstrates importing an external TikZ diagram inside an `hlfloat` wrapper.
+% Demonstrates importing an external TikZ figure inside an `hlfloat` wrapper.
 % Uses self-contained colours so it compiles identically in both review mode
 % and `[clean]` mode. Replace this file with your own figures (PDF/PNG/TikZ).
 % Requires: \usepackage{tikz} and \usetikzlibrary{arrows.meta,positioning}
@@ -25,7 +25,7 @@
     fill=DemoIce!65,
     line width=0.8pt,
     text width=4.3cm,
-    minimum height=1.55cm,
+    minimum height=1.5cm,
     align=center,
     font=\sffamily\footnotesize,
     inner sep=5pt
@@ -37,7 +37,7 @@
     fill=white,
     line width=0.75pt,
     text width=13.8cm,
-    minimum height=1.2cm,
+    minimum height=1.15cm,
     align=center,
     font=\sffamily\scriptsize,
     inner sep=5pt
@@ -48,39 +48,39 @@
     draw=DemoNavy
   }
 ]
-  % Top band: Input streams
+  % Top band: Generic placeholder inputs
   \node[stagebox] (in1) {%
-    \textbf{1a. Field Telemetry}\\[2pt]
-    {\scriptsize 5-min voltage \& thermal logs\\(120 anonymised nodes)}%
+    \textbf{1a. Input Stream A}\\[2pt]
+    {\scriptsize Placeholder time-series records\\(anonymised units)}%
   };
   \node[stagebox, right=of in1] (in2) {%
-    \textbf{1b. Service Tickets}\\[2pt]
-    {\scriptsize Structured dispatch records\\(1,200 eligible entries)}%
+    \textbf{1b. Input Stream B}\\[2pt]
+    {\scriptsize Placeholder event log\\(1,000 sample records)}%
   };
   \node[stagebox, right=of in2] (in3) {%
-    \textbf{1c. Hardware Registry}\\[2pt]
-    {\scriptsize Generic device classes\\(zero site or OEM IDs)}%
+    \textbf{1c. Reference Registry}\\[2pt]
+    {\scriptsize Generic class metadata\\(no site or vendor IDs)}%
   };
 
-  % Middle band: Processing & alignment
-  \node[stepbox, below=8.5mm of in2] (proc) {%
-    \textbf{2. Automated Event-to-Outage Alignment \& Episode De-Duplication}\\[2pt]
-    Matches service tickets to observed telemetry interruptions within a symmetric $\pm 12$~h tolerance,\\
-    separates verified stoppages from scheduled inspections, and counts shared outages once per cohort.%
+  % Middle band: Generic processing step
+  \node[stepbox, below=8mm of in2] (proc) {%
+    \textbf{2. Placeholder Data Alignment, Validation, and Aggregation Pipeline}\\[2pt]
+    Combines Streams~A and~B under declared matching tolerances, filters out-of-scope entries,\\
+    and aggregates metrics strictly at generic cohort level without identifying individual assets.%
   };
 
-  % Bottom band: Aggregated outputs
-  \node[stagebox, below=8.5mm of proc, xshift=-5.1cm, fill=DemoCtxBg, draw=DemoCtxLine] (out1) {%
-    \textbf{3a. Cohort Rates}\\[2pt]
-    {\scriptsize Annualised event counts\\by generic hardware class}%
+  % Bottom band: Generic outputs
+  \node[stagebox, below=8mm of proc, xshift=-5.1cm, fill=DemoCtxBg, draw=DemoCtxLine] (out1) {%
+    \textbf{3a. Context Metrics}\\[2pt]
+    {\scriptsize Cohort-level summaries\\by generic class}%
   };
-  \node[stagebox, below=8.5mm of proc, fill=DemoDecBg, draw=DemoDecLine] (out2) {%
-    \textbf{3b. Downtime Burden}\\[2pt]
-    {\scriptsize Observed outage hours\\per node-year (pooled)}%
+  \node[stagebox, below=8mm of proc, fill=DemoDecBg, draw=DemoDecLine] (out2) {%
+    \textbf{3b. Primary Results}\\[2pt]
+    {\scriptsize Key figures requiring\\partner sign-off}%
   };
-  \node[stagebox, below=8.5mm of proc, xshift=5.1cm, fill=DemoStmtBg, draw=DemoStmtLine] (out3) {%
+  \node[stagebox, below=8mm of proc, xshift=5.1cm, fill=DemoStmtBg, draw=DemoStmtLine] (out3) {%
     \textbf{3c. Governance Audit}\\[2pt]
-    {\scriptsize Unresolved tickets \&\\zero-downtime checks}%
+    {\scriptsize Unresolved records \&\\data-boundary checks}%
   };
 
   % Connectors

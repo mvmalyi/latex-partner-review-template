@@ -1,34 +1,34 @@
 % ==============================================================================
-% assets/tab_summary.tex - Synthetic Summary Table (Placeholder Asset)
+% assets/tab_summary.tex - Generic Placeholder Summary Table
 % ==============================================================================
 % Demonstrates an external floating table wrapped in `hlfloat`, preserving the
 % host manuscript's exact \linewidth column geometry inside the highlight frame.
 \begin{table}[!htbp]
   \begin{hlfloat}[
     id=demo-summary-table,
-    summary={Synthetic ticket-alignment summary table inside \texttt{hlfloat} (forward-referenced from Page~G1 and Abstract).},
-    note={Synthetic headline outcome table verifying \texttt{\textbackslash linewidth} parity inside \texttt{hlfloat}. Forward-referenced from the cover note and Abstract.},
-    ask={Confirm publishing these fleet-wide outcome counts and aggregate percentages.}
+    summary={Placeholder aggregate summary table inside \texttt{hlfloat} (forward-referenced from Page~G1 and Abstract).},
+    note={Placeholder summary table verifying \texttt{\textbackslash linewidth} parity inside \texttt{hlfloat}. Forward-referenced from the cover note and Abstract.},
+    ask={Confirm publishing these example aggregate counts and percentages.}
   ]{decision}
     \centering
     \small
-    \caption{Synthetic summary of field-service ticket alignment outcomes across 120 distributed sensor nodes (480~node-years, 2021--2025).}
+    \caption{Placeholder summary of example record classifications across the synthetic demonstration dataset (1,000~sample entries).}
     \label{tab:demo_summary}
     \begin{tabularx}{\linewidth}{@{}l X r r@{}}
       \toprule
-      \textbf{Alignment outcome} & \textbf{Operational interpretation} & \textbf{Tickets} & \textbf{Share (\%)} \\
+      \textbf{Record class} & \textbf{Placeholder description} & \textbf{Records} & \textbf{Share (\%)} \\
       \midrule
-      Attributed stoppage & Linked to a verified telemetry interruption ($\ge 15$~min) & 312 & 26.0 \\
-      Resolved, zero downtime & Completed during standby, normal operation, or scheduled check & 768 & 64.0 \\
-      Unresolved & Missing telemetry coverage or ambiguous overlapping records & 120 & 10.0 \\
+      Category~A (Primary) & Meets primary inclusion and alignment criteria & 320 & 32.0 \\
+      Category~B (Routine) & Resolved during routine or standby intervals & 580 & 58.0 \\
+      Category~C (Unresolved) & Incomplete source coverage or ambiguous timestamps & 100 & 10.0 \\
       \midrule
-      \textbf{Total eligible cohort} & \textbf{All reviewed field-service tickets in the study window} & \textbf{1,200} & \textbf{100.0} \\
+      \textbf{Total sample} & \textbf{All placeholder records in the demonstration window} & \textbf{1,000} & \textbf{100.0} \\
       \bottomrule
     \end{tabularx}
     \vspace{2pt}
     \begin{minipage}{\linewidth}
       \footnotesize
-      \textit{Note:} All values are synthetic placeholder figures generated solely to demonstrate \texttt{partnerreview.sty}.
+      \textit{Note:} All labels and numbers are synthetic placeholders created solely to demonstrate \texttt{partnerreview.sty}.
     \end{minipage}
   \end{hlfloat}
 \end{table}

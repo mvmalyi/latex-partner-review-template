@@ -81,19 +81,19 @@
 % ==============================================================================
 % Update these macros to populate the cover banner, metadata grid, and headers.
 \renewcommand{\ReviewTitle}{Manuscript Review Copy for Confidentiality and Publication Approval}
-\renewcommand{\ReviewManuscriptTitle}{Event-Linked Reliability Profiling of Distributed Urban Microgrid Sensors Using Multi-Source Field Logs}
-\renewcommand{\ReviewRecipient}{Meridian Grid Analytics}
-\renewcommand{\ReviewGreeting}{Jordan}
-\renewcommand{\ReviewTargetVenue}{Journal of Applied Systems Reliability}
-\renewcommand{\ReviewAuthors}{Alex Rivera, Sam Chen, and Jordan Patel}
-\renewcommand{\ReviewCorresponding}{Alex Rivera (\href{mailto:a.rivera@example.edu}{\texttt{a.rivera@example.edu}})}
+\renewcommand{\ReviewManuscriptTitle}{Example Research Manuscript Title Demonstrating the LaTeX Partner Review Template}
+\renewcommand{\ReviewRecipient}{Example Industry Partner}
+\renewcommand{\ReviewGreeting}{Partner Review Team}
+\renewcommand{\ReviewTargetVenue}{Target Journal Name}
+\renewcommand{\ReviewAuthors}{Jane Doe, John Smith, and Pat Partner}
+\renewcommand{\ReviewCorresponding}{Jane Doe (\href{mailto:jane.doe@example.edu}{\texttt{jane.doe@example.edu}})}
 \renewcommand{\ReviewVersion}{Pre-submission review copy (v1.0)}
 % \renewcommand{\ReviewStatusLabel}{CONFIDENTIAL REVIEW COPY FOR \MakeUppercase{\ReviewRecipient}}
 % \renewcommand{\ReviewDate}{2 December 2026}  % Defaults automatically to today's date
 
 \hypersetup{
   pdftitle={\ReviewTitle},
-  pdfauthor={Alex Rivera}
+  pdfauthor={Jane Doe}
 }
 
 \begin{document}
@@ -111,20 +111,20 @@
 % ==============================================================================
 % 6. MANUSCRIPT BODY (PASTE YOUR MANUSCRIPT CONTENT BELOW THIS LINE)
 % ==============================================================================
-% Everything below is a self-contained synthetic showcase manuscript that
+% Everything below is a deliberately synthetic placeholder manuscript that
 % exercises and explains every feature of `partnerreview.sty`. Replace it with
 % the body of your own LaTeX draft when preparing a real partner review copy.
 
 \pagenumbering{roman}
 
-\title{\vspace*{-10mm}\fontsize{13.5}{17}\fontseries{b}\selectfont Event-Linked Reliability Profiling of Distributed Urban Microgrid Sensors \\ Using Multi-Source Field Logs\par}
+\title{\vspace*{-10mm}\fontsize{13.5}{17}\fontseries{b}\selectfont Example Research Manuscript Title Demonstrating \\ the LaTeX Partner Review Template\par}
 
-\author[1]{Alex Rivera\thanks{Corresponding author: \texttt{a.rivera@example.edu}\hfill Pre-submission demonstration draft}}
-\author[1]{Sam Chen}
-\author[2]{\hlstatement[id=demo-coauthor, box, summary={Partner co-author listing on the title page (Jordan Patel); confirm inclusion.}, note={Your listing as a co-author on the title page; demonstrates the \texttt{box} option safe inside \texttt{\textbackslash author}.}, ask={Confirm your inclusion in the author list.}]{Jordan Patel}}
+\author[1]{Jane Doe\thanks{Corresponding author: \texttt{jane.doe@example.edu}\hfill Placeholder pre-submission draft}}
+\author[1]{John Smith}
+\author[2]{\hlstatement[id=demo-coauthor, box, summary={Partner co-author listing on the title page (Pat Partner); confirm inclusion.}, note={Partner co-author listing on the title page; demonstrates the \texttt{box} option safe inside \texttt{\textbackslash author}.}, ask={Confirm co-author inclusion in the author list.}]{Pat Partner}}
 
-\affil[1]{Department of Systems Engineering, Northbridge Institute of Technology, Bristol, UK}
-\affil[2]{\hlstatement[id=demo-affil, box, summary={Partner affiliation (\ReviewRecipient{}, Zurich, Switzerland), the only company mention; confirm listing.}, note={Your company affiliation on the title page; this is the only explicit mention of \ReviewRecipient{} in the manuscript.}, ask={Confirm whether \ReviewRecipient{} may be listed as your affiliation.}]{Meridian Grid Analytics, Zurich, Switzerland}}
+\affil[1]{Department of Engineering, Example University, Sample City, Country}
+\affil[2]{\hlstatement[id=demo-affil, box, summary={Partner affiliation (\ReviewRecipient{}, Partner City, Country), the only company mention; confirm listing.}, note={Partner company affiliation on the title page; this is the only explicit mention of \ReviewRecipient{} in the manuscript.}, ask={Confirm whether \ReviewRecipient{} may be listed as an affiliation.}]{Example Industry Partner, Partner City, Country}}
 
 \date{}
 \maketitle
@@ -132,13 +132,13 @@
 \vspace{-20pt}
 
 \begin{abstract}
-\noindent Reliable operation of urban microgrid monitoring networks depends on distinguishing frequent low-impact service visits from rare hardware faults that interrupt telemetry availability. Across \hlcheck[ref=demo-summary-table, note={Abstract preview repeating the headline cohort metrics reviewed in Table~1 (Sec.~5). Uses \texttt{ref=} for a forward cross-reference without creating a duplicate index number.}]{120~distributed sensor nodes spanning 14~urban feeder stations (480~node-years, 2021 to 2025)}, this synthetic showcase paper integrates 5-minute sensor telemetry with 1,200~structured field-service dispatch tickets across \hlcontext[id=demo-anonymisation, summary={Context note confirming that city, station names, serial IDs, and supplier names are omitted.}, note={Context note confirming that station names, coordinates, device serials, and supplier names are omitted throughout the draft.}]{an anonymised metropolitan monitoring network}. Ticket records are aligned against observed telemetry outages using bounded temporal windows and de-duplicated within each hardware cohort so administrative multi-ticket follow-ups never double-count downtime. Of 1,200~eligible service tickets, \hlcheck[ref=demo-summary-table, nomargin]{26.0{\%} link to verified telemetry stoppages} (4.12~h/node-year), while 64.0\% resolve during standby or scheduled maintenance and 10.0\% remain unresolved owing to missing telemetry. Decomposing observed annual burden into occurrence rate and per-event severity separates proactive weather-seal maintenance from low-frequency power-surge trips and communications-board swaps.
+\noindent This placeholder abstract demonstrates how an existing LaTeX manuscript title page retains its exact host geometry, title spacing, abstract margins, keywords, nomenclature, and footnote alignment inside the widened partner-review layout. Across \hlcheck[ref=demo-summary-table, note={Abstract preview repeating the placeholder sample counts reviewed in Table~1 (Sec.~5). Uses \texttt{ref=} for a forward cross-reference without creating a duplicate index number.}]{100~anonymised units spanning 10~sample facilities (1,000~placeholder records, 2021 to 2025)}, the example study aligns multi-source operational logs across \hlcontext[id=demo-anonymisation, summary={Context note confirming that site names, regions, serial IDs, and supplier names are omitted.}, note={Context note confirming that facility names, regions, asset serials, and vendor names are omitted throughout the draft.}]{an anonymised partner dataset}. Of 1,000~placeholder records, \hlcheck[ref=demo-summary-table, nomargin]{32.0{\%} fall in Category~A} (primary aligned entries), while 58.0\% fall in Category~B (routine or standby intervals) and 10.0\% remain in Category~C (unresolved owing to incomplete coverage). Every metric is reported strictly at pooled cohort or generic class level so partner reviewers can verify confidentiality boundaries rapidly before journal submission.
 \end{abstract}
 
 \begingroup
 \small
 \begin{quotation}
-\noindent\textbf{Keywords:} urban microgrid monitoring, reliability analytics, field-service tickets, downtime attribution, sensor networks, partner review template.
+\noindent\textbf{Keywords:} placeholder keyword one, placeholder keyword two, partner confidentiality review, annotated LaTeX manuscript, reproducible publishing.
 \end{quotation}
 \endgroup
 
@@ -149,13 +149,13 @@
 \vspace{0.6em}
 \begingroup
 \small
-\noindent\textbf{Nomenclature}\par
+\noindent\textbf{Nomenclature (Placeholder Symbols)}\par
 \vspace{0.4em}
 \begin{description}[leftmargin=2.0cm, labelwidth=1.75cm, labelsep=0.25cm, align=left, nosep, itemsep=1.5pt, font=\normalfont]
-  \item[$B_m$] Observed annual downtime burden for failure mode $m$ \hfill {\footnotesize\sffamily\color{black!60}[h/applicable node-year]}
-  \item[$E_m$] Registered applicable monitoring exposure for mode $m$ \hfill {\footnotesize\sffamily\color{black!60}[node-years]}
-  \item[$H_m^{\mathrm{A}}$] De-duplicated attributed telemetry outage duration \hfill {\footnotesize\sffamily\color{black!60}[h]}
-  \item[$N_m^{\mathrm{M}}, N_m^{\mathrm{A}}$] Eligible and attributed field-service ticket counts \hfill {\footnotesize\sffamily\color{black!60}[tickets]}
+  \item[$E_k$] Registered placeholder exposure for cohort $k$ \hfill {\footnotesize\sffamily\color{black!60}[unit-years]}
+  \item[$N_k$] Count of eligible sample records in cohort $k$ \hfill {\footnotesize\sffamily\color{black!60}[records]}
+  \item[$W_k$] Placeholder composite performance index for cohort $k$ \hfill {\footnotesize\sffamily\color{black!60}[index]}
+  \item[$\alpha, \beta$] Dimensionless example weighting coefficients \hfill {\footnotesize\sffamily\color{black!60}[--]}
 \end{description}
 \endgroup
 \end{minipage}
@@ -168,20 +168,20 @@
 \section{Inline Highlights, Badge-Only Marks, and List Items}
 \label{sec:intro}
 
-Distributed voltage and thermal sensing underpins feeder-level fault isolation in urban microgrids~\cite{rivera2024sensor}. In operational practice, however, maintenance dispatch databases and continuous telemetry archives are managed independently, which blurs the boundary between routine field visits and genuine telemetry unavailability~\cite{chen2023microgrid}. This first body page demonstrates how inline highlights, optional margin cards, secondary cross-references, and shaded list items render in the right-hand rail alongside the preserved host manuscript text width.
+Collaborative research involving industry or institutional datasets routinely requires a pre-submission review pass before journal submission~\cite{doe2024example}. Traditional review workflows either circulate an unmarked PDF, forcing partners to hunt through dozens of pages for sensitive details, or rely on manual PDF comment boxes that are tedious to rebuild after manuscript edits~\cite{smith2023sample}. This first body page demonstrates how inline highlights, optional margin cards, secondary cross-references, and shaded list items render in the right-hand rail alongside the preserved host manuscript text width.
 
-Interpretation of field-service ticket conventions and seasonal inspection scheduling was informed by \hlcheck[id=demo-consult, summary={Reference to informal consultations with partner engineering staff (no names or internal records cited).}, note={Refers to consultations with partner engineering staff without naming individuals or citing internal logs.}, ask={Confirm that this reference to engineering consultations is acceptable.}]{informal engineering consultations with operations staff supporting the network}, whose familiarity with day-to-day maintenance workflows helped distinguish preventive seal checks from reactive component replacements.
+Domain context used to interpret placeholder recording habits and routine inspection categories was informed by \hlcheck[id=demo-consult, summary={Reference to informal consultations with partner staff (no personal names or internal logs cited).}, note={Refers to consultations with partner staff without naming individuals or citing internal documents.}, ask={Confirm that this reference to partner consultations is acceptable.}]{informal consultations with engineering staff at the partner organisation}, whose day-to-day familiarity with field records helped separate scheduled maintenance checks from unplanned events.
 
-Comments in the margin rail are strictly optional. When the highlight colour alone is self-explanatory, omitting both \texttt{note=} and \texttt{ask=} produces a compact \hlcontext[id=demo-badge-only, summary={Demonstrates a compact badge-only strip in the margin rail (no text note or check prompt).}]{badge-only strip carrying just the sequential ID and category label}, keeping busy pages uncluttered. Whenever a previously reviewed boundary or figure is mentioned again later in the text, pass \texttt{ref=<existing-id>} instead of allocating a new badge number: for example, referring back to \hlcontext[ref=demo-anonymisation, note={Repeats the anonymisation scope reviewed in the Abstract; demonstrates secondary \texttt{see~R-03} badge.}]{the 14-station anonymised sensor network} (or add \texttt{nomargin} for silent inline shading such as \hlcontext[ref=demo-anonymisation, nomargin]{120~anonymised nodes}).
+Margin comments are strictly optional. Whenever the highlight colour alone is self-explanatory, omitting both \texttt{note=} and \texttt{ask=} produces a compact \hlcontext[id=demo-badge-only, summary={Demonstrates a compact badge-only strip in the margin rail (no text note or check prompt).}]{badge-only strip carrying just the sequential ID and category label}, keeping busy pages uncluttered. When a previously reviewed boundary or figure reappears later in the manuscript, pass \texttt{ref=<existing-id>} instead of allocating a new index number: for example, referring back to \hlcontext[ref=demo-anonymisation, note={Repeats the anonymisation scope reviewed in the Abstract; demonstrates secondary \texttt{see~R-03} badge.}]{the 10-facility anonymised sample dataset} (or add \texttt{nomargin} for silent inline shading such as \hlcontext[ref=demo-anonymisation, nomargin]{100~anonymised units}).
 
-Enumerated and itemised scope statements can highlight individual items via \texttt{\textbackslash hlitem} while keeping automatic list numbering cleanly aligned inside the tinted box:
+Enumerated and itemised scope statements can highlight individual entries via \texttt{\textbackslash hlitem} while keeping automatic list numbering cleanly aligned inside the tinted box:
 \begin{enumerate}
   \item Standard unhighlighted list item retained in normal manuscript typography.
-  \hlitem[id=demo-list-item, summary={Scope rule confirming pooled fleet or generic class reporting only (no site-level breakdowns).}, note={Demonstrates \texttt{\textbackslash hlitem} keeping automatic numbering cleanly inside a breakable tinted box.}]{context}{All failure-mode rates and downtime burdens are reported strictly at fleet or generic hardware-class level, never per named metropolitan substation, feeder line, or serial number.}
+  \hlitem[id=demo-list-item, summary={Scope rule confirming pooled cohort or generic class reporting only (no site-level rankings).}, note={Demonstrates \texttt{\textbackslash hlitem} keeping automatic numbering cleanly inside a breakable tinted box.}]{context}{All placeholder metrics are reported strictly at pooled cohort or generic class level, never per named facility, geographic region, or asset serial number.}
   \item Subsequent unhighlighted list item confirming seamless counter continuation after a shaded item.
 \end{enumerate}
 
-Notice also how the running header at the top right automatically tracks highlighted-page progression (\emph{Highlighted page 2 of 7}), while the footer centres page number~1 strictly beneath the manuscript text block rather than the widened review canvas.
+Notice how the running header at the top right automatically tracks highlighted-page progression (\emph{Highlighted page 2 of 7}), while the footer centres page number~1 strictly beneath the manuscript text block rather than the widened review canvas.
 
 \clearpage
 
@@ -196,38 +196,67 @@ This page intentionally contains \textbf{zero highlights} to illustrate how \tex
   \item Clicking \textbf{Next} on page~1 jumps directly over this page to page~3; clicking \textbf{Prev} on page~3 jumps directly back to page~1. Clicking \textbf{Prev} or \textbf{Next} from this clean page still jumps immediately to the nearest preceding or following highlighted page.
 \end{itemize}
 
-For completeness, this page also illustrates standard unhighlighted equations inside the preserved manuscript layout. Let $N_m^{\mathrm{M}}$ denote all eligible service tickets recorded for failure mode $m$, $H_m^{\mathrm{A}}$ the de-duplicated attributed outage hours summed once per unique telemetry interruption, and $E_m$ the registered applicable exposure in node-years. The observed annual downtime burden decomposes identically into empirical occurrence $O_m = N_m^{\mathrm{M}} / E_m$ and per-ticket operational severity $S_m = H_m^{\mathrm{A}} / N_m^{\mathrm{M}}$:
+For completeness, this page also illustrates a standard unhighlighted placeholder equation inside the preserved manuscript layout. Given placeholder cohort metrics $X_{1,k}$ and $X_{2,k}$ normalised by exposure $E_k$ with dimensionless weights $\alpha$ and $\beta$, an illustrative composite score $W_k$ takes the linear form:
 \begin{equation}
-  B_m = O_m S_m = \frac{N_m^{\mathrm{M}}}{E_m} \cdot \frac{H_m^{\mathrm{A}}}{N_m^{\mathrm{M}}} = \frac{H_m^{\mathrm{A}}}{E_m}.
-  \label{eq:demo_burden}
+  W_k = \alpha \frac{X_{1,k}}{E_k} + \beta \frac{X_{2,k}}{E_k}.
+  \label{eq:demo_index}
 \end{equation}
-Because Equation~\eqref{eq:demo_burden} introduces pure mathematical notation rather than partner-specific operational disclosures, leaving this page unhighlighted keeps the review copy focused and prevents highlight fatigue.
+Because Equation~\eqref{eq:demo_index} introduces generic mathematical notation rather than partner-specific operational disclosures, leaving this page unhighlighted keeps the review copy lean and prevents highlight fatigue.
 
 \clearpage
 
 % ------------------------------------------------------------------------------
-\section{Multi-Page Area Highlight Resuming Below a Top Float}
+\section{Authoring Reference and Multi-Page Area Highlights}
 \label{sec:area_highlight}
 
-Multi-sentence discussions, operational explanations, or back-matter statements use the breakable \texttt{hlblock} environment rather than long inline spans. A breakable \texttt{hlblock} renders with a light category-tinted fill, a solid 2~pt left accent bar, dashed continuation rules wherever it splits across a page break, and an automatic \texttt{(continued)} pill in the right-hand margin rail on every continuation page.
+Before demonstrating a multi-paragraph breakable highlight, the summary below lists the core commands and options exposed by \texttt{partnerreview.sty}. Leaving this authoring reference unhighlighted keeps the upper portion of the page clean while showing how dense tabular material coexists alongside annotated blocks.
 
-When a floating figure or table lands at the top of the continuation page, \texttt{partnerreview.sty} captures the exact vertical position of the resumed block fragment via \texttt{zref-savepos} and aligns the \texttt{(continued)} pill directly beside the resumed box rather than pinning it next to the preceding float. To demonstrate this behaviour naturally, the space below pushes the following three-paragraph explanation toward the lower portion of page~3 so it splits cleanly onto page~4 beneath Figure~\ref{fig:demo_workflow}.
+\vspace{0.5\baselineskip}
+\noindent%
+{\footnotesize
+\renewcommand{\arraystretch}{1.18}%
+\begin{tabularx}{\linewidth}{@{}l >{\RaggedRight\arraybackslash}X@{}}
+  \toprule
+  \textbf{Command / option} & \textbf{Purpose and recommended usage} \\
+  \midrule
+  \texttt{\textbackslash hlcheck[opts]\{text\}} & Inline highlight in the \textbf{Decision} tier (warm amber) for figures, codes, or wording needing partner sign-off. \\
+  \texttt{\textbackslash hlcontext[opts]\{text\}} & Inline highlight in the \textbf{Context} tier (steel blue; alias \texttt{\textbackslash hlboundary}) for anonymisation or scope notes. \\
+  \texttt{\textbackslash hlstatement[opts]\{text\}} & Inline highlight in the \textbf{Statement} tier (forest green) for affiliations, acknowledgements, and CRediT roles. \\
+  \texttt{\textbackslash hlreview[opts]\{cat\}\{text\}} & Generic inline highlight targeting any built-in or user-defined category registered via \texttt{\textbackslash DefineReviewCategory}. \\
+  \texttt{\textbackslash begin\{hlblock\}[opts]\{cat\}} & Breakable tinted area box for multi-sentence passages; adds dashed split borders and aligned \texttt{(continued)} pills. \\
+  \texttt{\textbackslash begin\{hlfloat\}[opts]\{cat\}} & Unbreakable wrapper placed inside \texttt{figure}, \texttt{table}, or \texttt{sidewaystable} while preserving \texttt{\textbackslash linewidth}. \\
+  \texttt{\textbackslash hlitem[opts]\{cat\}\{text\}} & Shaded \texttt{enumerate} or \texttt{itemize} entry preserving automatic list numbering cleanly inside the box. \\
+  \midrule
+  \texttt{id=<key>} & Unique identifier enabling clickable front-page index links and \texttt{\textbackslash reviewref[Label]\{<key>\}} cross-references. \\
+  \texttt{note=\{...\}}, \texttt{ask=\{...\}} & Optional margin-card explanation and bold \textbf{Check:} prompt; omit both for a compact badge-only rail strip. \\
+  \texttt{summary=\{...\}}, \texttt{loc=\{...\}} & Optional custom index text and location label for \texttt{\textbackslash PrintReviewIndex} (defaults to \texttt{note=} and section/float). \\
+  \texttt{ref=<id>}, \texttt{nomargin} & Secondary pointer (\texttt{see~R-xx}) reusing an earlier badge; add \texttt{nomargin} for silent inline shading with no card. \\
+  \texttt{box}, \texttt{shift=<dim>} & Use \texttt{box} inside fragile contexts (\texttt{\textbackslash author}, \texttt{\textbackslash affil}, headings); use \texttt{shift=} to nudge a card manually. \\
+  \bottomrule
+\end{tabularx}}
+\vspace{0.6\baselineskip}
 
-\vspace{16.5cm}
+\subsection{Drop-in workflow and clean-mode verification}
 
-\begin{hlblock}[id=demo-split-block, summary={Operational explanation of enclosure-seal leadership citing preventive upgrade campaigns (spans pp.~3--4 below Fig.~1).}, note={Multi-paragraph \texttt{hlblock} spanning pages~3 and~4. On page~4, notice how the \texttt{R-07 (continued)} badge aligns directly beside the resumed block below Figure~1.}, ask={Confirm that this framing of the weather-seal upgrade campaign matches our discussions.}]{decision}
-Weather-seal degradation (\texttt{M1}) accounts for the largest observed annual downtime burden across the synthetic network (1.38~h/node-year), driven primarily by high event recurrence across all 120~nodes rather than prolonged per-visit interruptions. This workload profile reflects a proactive enclosure-resealing programme carried out on older deployment cohorts before moisture ingress could escalate into permanent electronics failures.
+To apply this template to an existing LaTeX manuscript, copy the core files (\texttt{partnerreview.sty}, \texttt{main.tex}, \texttt{front-page.tex}, and \texttt{latexmkrc}) into a subfolder such as \texttt{partner-review/} inside your paper repository, load \texttt{partnerreview} with \texttt{root=../}, and paste your manuscript body after \texttt{\textbackslash StartManuscriptBody}. External figures, TikZ diagrams, and bibliography files resolve automatically from the parent directory without path edits. Passing the \texttt{clean} package option disables all review chrome transparently so you can verify exact page-count parity against the clean manuscript before submission.
 
-Because scheduled up-pole resealing rounds are batched across favourable weather windows and span multiple feeder stations during seasonal maintenance campaigns, their attributed non-reporting hours reflect planned preventive workload rather than acute reliability degradation. Separating high-frequency, short-duration preventive resealing from rare power-surge trips (\texttt{M2}) and gateway swaps (\texttt{M3}) is a central operational benefit of decomposing annual burden via Equation~\eqref{eq:demo_burden}.
+\subsection{Breakable multi-paragraph highlight spanning a page break}
 
-This closing paragraph completes the split \texttt{hlblock} on page~4 directly beneath the top-placed workflow diagram, verifying dashed continuation edges, automatic registration of both physical pages in the header bar, and exact vertical alignment of the \texttt{R-07 (continued)} margin pill.
+Multi-sentence explanations, case-study discussions, or back-matter declarations use \texttt{hlblock}. Whenever an \texttt{hlblock} splits across a page break, \texttt{partnerreview.sty} draws dashed split rules, registers both physical pages as highlighted pages, captures the resumed fragment's vertical position via \texttt{zref-savepos}, and aligns the \texttt{(continued)} pill directly beside the resumed box even when a floating figure lands at the top of the next page (as shown beneath Figure~\ref{fig:demo_workflow} on page~4).
+
+\begin{hlblock}[id=demo-split-block, summary={Multi-paragraph placeholder explanation spanning pp.~3--4 below Fig.~1; verifies aligned continuation pill.}, note={Multi-paragraph \texttt{hlblock} spanning pages~3 and~4. On page~4, notice how the \texttt{R-07 (continued)} badge aligns directly beside the resumed block below Figure~1.}, ask={Confirm that this contextual explanation matches the partner's operational understanding.}]{decision}
+Placeholder Group~Alpha accounts for the largest share of sample entries in the demonstration dataset, driven primarily by scheduled inspection rounds rather than acute equipment outages. Framing this pattern explicitly prevents readers from mistaking high routine record volume for elevated failure risk.
+
+Because scheduled inspection campaigns are batched across multiple facilities during planned service windows, their recorded counts reflect cumulative preventive workload across the full anonymised cohort. Distinguishing frequent routine checks from infrequent high-impact events is therefore essential when interpreting composite indices such as Equation~\eqref{eq:demo_index}.
+
+This closing paragraph completes the split \texttt{hlblock} on page~4 directly beneath the top-placed workflow diagram, verifying dashed continuation edges, automatic registration of both physical pages in the navigation bar, and exact vertical alignment of the \texttt{R-07 (continued)} margin pill. Reviewers scrolling continuously down page~4 therefore see the continuation indicator directly beside the resumed shaded passage rather than beside the unrelated figure above it.
 \end{hlblock}
 
 \begin{figure}[t]
-  \begin{hlfloat}[id=demo-workflow-fig, summary={External synthetic TikZ workflow diagram imported from \texttt{assets/fig\_workflow.tex}; confirms generic labels.}, note={External TikZ diagram loaded from \texttt{assets/fig\_workflow.tex} inside \texttt{hlfloat}. Confirms all pipeline labels use generic analytical terms rather than internal schemas.}]{context}
+  \begin{hlfloat}[id=demo-workflow-fig, summary={External placeholder TikZ diagram imported from \texttt{assets/fig\_workflow.tex}; confirms generic labels.}, note={External TikZ diagram loaded from \texttt{assets/fig\_workflow.tex} inside \texttt{hlfloat}. Confirms all pipeline labels use generic analytical terms rather than internal database schemas.}]{context}
     \centering
     \input{assets/fig_workflow}
-    \caption{Synthetic three-stage data alignment workflow imported from \texttt{assets/fig\_workflow.tex} inside \texttt{hlfloat}.}
+    \caption{Placeholder three-stage workflow diagram imported from \texttt{assets/fig\_workflow.tex} inside \texttt{hlfloat}.}
     \label{fig:demo_workflow}
   \end{hlfloat}
 \end{figure}
@@ -236,9 +265,9 @@ This closing paragraph completes the split \texttt{hlblock} on page~4 directly b
 \section{Close Highlights with Automatic Anti-Collision Stacking}
 \label{sec:stacking}
 
-Real manuscripts frequently place two or more reviewable disclosures on the same line or in adjacent clauses. Rather than forcing authors to hand-tune vertical offsets for every card, the three-pass shipout-foreground rail engine measures every card height, resolves top-down overlaps automatically with a uniform 2.8~mm vertical gap, and packs bottom-of-page clusters upward so no card clips past the bottom margin (while still supporting an optional \texttt{shift=...} override when manual nudging is desired).
+Real manuscripts frequently place two or more reviewable disclosures on the same line or in adjacent clauses. Rather than forcing authors to tune vertical offsets manually for every card, the three-pass shipout-foreground rail engine measures every card height, resolves top-down overlaps automatically with a uniform 2.8~mm vertical gap, and packs bottom-of-page clusters upward so no card clips past the bottom margin (while still supporting an optional \texttt{shift=...} override when manual placement is preferred).
 
-For instance, this single sentence marks \hlcheck[id=demo-stack-a, summary={First of two adjacent inline marks demonstrating automatic anti-collision rail stacking.}, note={First adjacent card pinned directly beside this line.}, ask={Confirm publishing the 15-minute duration floor.}]{a 15-minute minimum telemetry outage threshold} immediately followed by \hlcontext[id=demo-stack-b, summary={Second adjacent mark stacked automatically below \texttt{R-09} with zero manual offset.}, note={Second card stacked automatically below \texttt{R-09} with zero overlap and zero manual \texttt{shift}.}]{generic hardware-class exposure pooling without supplier labels}.
+For instance, this single sentence marks \hlcheck[id=demo-stack-a, summary={First of two adjacent inline marks demonstrating automatic anti-collision rail stacking.}, note={First adjacent card pinned directly beside this line.}, ask={Confirm publishing this example threshold parameter.}]{a placeholder 15-minute minimum alignment threshold} immediately followed by \hlcontext[id=demo-stack-b, summary={Second adjacent mark stacked automatically below \texttt{R-09} with zero manual offset.}, note={Second card stacked automatically below \texttt{R-09} with zero overlap and zero manual \texttt{shift}.}]{generic class-level pooling without supplier labels}.
 
 \clearpage
 
@@ -250,40 +279,42 @@ External table files (such as \texttt{assets/tab\_summary.tex} below) drop strai
 
 \input{assets/tab_summary}
 
-Across all 1,200~eligible field-service tickets in Table~\ref{tab:demo_summary}, 768 (64.0\%) resolve without attributed telemetry unavailability because the intervention occurred during standby periods, normal operation, or scheduled checks~\cite{rivera2024sensor,chen2023microgrid}. Only 312~tickets (26.0\%) carry verified attributed downtime, while 120 (10.0\%) remain explicitly classified as unresolved so incomplete telemetry is never mistaken for verified zero-downtime operation.
+Across all 1,000~placeholder entries in Table~\ref{tab:demo_summary}, 580 (58.0\%) fall in Category~B because the record resolved during standby or routine intervals~\cite{doe2024example,smith2023sample}. Category~A accounts for 320~records (32.0\%), while 100~entries (10.0\%) remain explicitly tracked under Category~C so incomplete source coverage is never mistaken for verified normal operation.
 
 \clearpage
 
 % ------------------------------------------------------------------------------
-\section{Second Clean Page (Skipping Directly to a Rotated Table)}
+\section{Second Clean Page (Navigation Skip Verification)}
 \label{sec:sensitivity}
 
-This second intentionally unhighlighted page confirms that clicking \textbf{Next} on page~5 skips cleanly over page~6 directly to the landscape \texttt{sidewaystable} on page~7, and clicking \textbf{Prev} on page~7 returns directly to page~5.
+This second intentionally unhighlighted page confirms that clicking \textbf{Next} on page~5 skips cleanly over page~6 directly to page~7, and clicking \textbf{Prev} on page~7 returns directly to page~5.
 
-In a typical industry-academia publication review, pure robustness checks, parameter sensitivity ranges, and methodological limitations~\cite{patel2022fieldlogs} contain no new confidential identifiers and are best left clean so partner reviewers can complete their approval pass in minutes rather than hours.
+In a typical industry-academia publication review, pure robustness checks, parameter sensitivity notes, and general methodological limitations~\cite{partner2022placeholder} contain no new confidential identifiers and are best left clean so partner reviewers can complete their approval pass quickly and focus exclusively on highlighted passages.
 
 \clearpage
 
 % ------------------------------------------------------------------------------
-% Rotated landscape table imported from assets/tab_sideways.tex.
-% `partnerreview.sty` automatically detects `sidewaystable` and places the
-% margin card upright at the top of the portrait right-hand rail.
-\input{assets/tab_sideways}
+\section{Verbatim Code Sign-Off Table (Portrait Float Example)}
+\label{sec:codes}
+
+When a manuscript reproduces internal fault codes, module tags, or partner-specific classifications inside a table, wrapping the table in \texttt{hlfloat} directs the partner reviewer straight to the exact strings requiring approval. Table~\ref{tab:demo_codes} is imported directly from \texttt{assets/tab\_codes.tex} as a standard portrait float. If your own manuscript contains a landscape \texttt{sidewaystable} or \texttt{sidewaysfigure}, \texttt{partnerreview.sty} detects the rotated environment automatically and keeps its right-rail card upright at the top of the portrait margin rail.
+
+\input{assets/tab_codes}
 
 \clearpage
 
 % ------------------------------------------------------------------------------
 \section*{Data Availability Statement and Acknowledgements}
 
-\begin{hlblock}[id=demo-back-statements, loc={Statements}, summary={Data Availability and Acknowledgements confirming private operational data and \ReviewRecipient{} credit.}, note={Back-matter publication statements confirming that raw operational logs stay private and crediting \ReviewRecipient{}. Demonstrates explicit \texttt{loc=\{Statements\}} override for unnumbered sections.}, ask={Confirm the partner credit and data-confidentiality wording.}]{statement}
-\noindent\textbf{Data Availability Statement:} The synthetic telemetry and field-service archives referenced in this demonstration represent proprietary partner operational data provided under confidentiality restrictions and cannot be shared publicly. Aggregated methodological rules and summary tables required to reproduce the analytical workflow on independent datasets are included in the article.
+\begin{hlblock}[id=demo-back-statements, loc={Statements}, summary={Data Availability and Acknowledgements confirming private partner data and \ReviewRecipient{} credit.}, note={Back-matter publication statements confirming that proprietary partner logs stay private and crediting \ReviewRecipient{}. Demonstrates explicit \texttt{loc=\{Statements\}} override for unnumbered sections.}, ask={Confirm the partner credit and data-confidentiality wording.}]{statement}
+\noindent\textbf{Data Availability Statement:} The placeholder dataset described in this demonstration illustrates how manuscripts state that proprietary partner archives were provided under confidentiality restrictions and cannot be shared publicly, while documenting all methodological steps needed to reproduce the workflow on independent data.
 
 \noindent\textbf{Acknowledgements:} The authors gratefully acknowledge \ReviewRecipient{} for providing domain guidance and pre-submission confidentiality review supporting this work.
 \end{hlblock}
 
 \section*{CRediT Authorship Contribution Statement}
 
-\noindent\textbf{Alex Rivera:} Conceptualisation, Methodology, Formal analysis, Software, Writing -- original draft. \textbf{Sam Chen:} Data curation, Visualisation, Writing -- review \& editing. \hlstatement[id=demo-credit, loc={CRediT}, summary={Partner co-author CRediT authorship roles (\emph{Resources}, \emph{Supervision}, \emph{Writing -- review \& editing}).}, note={Your listed CRediT authorship contributions; demonstrates safe pdfLaTeX \texttt{soul} escaping for \texttt{\{\textbackslash textendash\}} and \texttt{\{\textbackslash \&\}}.}, ask={Confirm your listed CRediT roles.}]{\textbf{Jordan Patel:} Resources, Supervision, Writing {\textendash} review {\&} editing.}
+\noindent\textbf{Jane Doe:} Conceptualisation, Methodology, Formal analysis, Software, Writing -- original draft. \textbf{John Smith:} Data curation, Visualisation, Writing -- review \& editing. \hlstatement[id=demo-credit, loc={CRediT}, summary={Partner co-author CRediT authorship roles (\emph{Resources}, \emph{Supervision}, \emph{Writing -- review \& editing}).}, note={Partner co-author CRediT authorship roles; demonstrates safe pdfLaTeX \texttt{soul} escaping for \texttt{\{\textbackslash textendash\}} and \texttt{\{\textbackslash \&\}}.}, ask={Confirm the listed CRediT roles.}]{\textbf{Pat Partner:} Resources, Supervision, Writing {\textendash} review {\&} editing.}
 
 % ------------------------------------------------------------------------------
 % REFERENCES (compiled from assets/sample_references.bib)
